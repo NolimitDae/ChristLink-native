@@ -13,7 +13,7 @@
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "com.christlink.app",
-      "buildNumber": "1",
+      "buildNumber": "2",
       "infoPlist": {
         "NSCameraUsageDescription": "Christ Link Social uses the camera to scan tickets and volunteer passes at check-in, and to take event or profile photos.",
         "NSPhotoLibraryUsageDescription": "Christ Link Social uses your photo library so you can choose a profile picture, banner or event cover.",
