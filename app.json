@@ -197,6 +197,7 @@
       ],
       "expo-web-browser",
       "./plugins/withStripeTapAndPayExclude",
+      "./plugins/withStripeCocoaPods",
       "./plugins/withAppStoreRelease"
     ],
     "extra": {
