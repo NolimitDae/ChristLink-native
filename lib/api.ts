@@ -28,6 +28,7 @@ import type {
   TicketType,
   TicketVerifyResult,
 } from './types';
+import { rememberEvents } from './eventCache';
 
 export class ApiError extends Error {
   constructor(
@@ -268,11 +269,15 @@ export async function getEvents(params: GetEventsParams = {}): Promise<EventsRes
   if (rest.offset !== undefined) qs.set('offset', String(rest.offset));
   const query = qs.toString() ? `?${qs.toString()}` : '';
   const res = await apiFetch<{ events?: RawEvent[] }>(`/api/events${query}`, {}, undefined, signal);
-  return { events: (res.events ?? []).map(normalizeEvent) };
+  const events = (res.events ?? []).map(normalizeEvent);
+  rememberEvents(events);
+  return { events };
 }
 
 export async function getEvent(id: string, accessToken?: string, signal?: AbortSignal): Promise<Event> {
-  return normalizeEvent(await apiFetch<RawEvent>(`/api/events/${encodeURIComponent(id)}`, {}, accessToken, signal));
+  const ev = normalizeEvent(await apiFetch<RawEvent>(`/api/events/${encodeURIComponent(id)}`, {}, accessToken, signal));
+  rememberEvents([ev]);
+  return ev;
 }
 
 export async function createEvent(payload: CreateEventPayload, accessToken: string): Promise<Event> {

@@ -86,9 +86,13 @@ describe('Auth flow (e2e)', () => {
 
     const refreshed = await http.post('/api/auth/refresh').send({ refreshToken }).expect(200);
     expect(refreshed.body).toEqual({ accessToken: expect.any(String), refreshToken: expect.any(String), expiresIn: 3600 });
-    // The old token is rotated out; reusing it fails and revokes the new one too
+    // A retry with the old token (the phone lost the answer) gets a fresh pair while the new one is still unused
+    const retried = await http.post('/api/auth/refresh').send({ refreshToken }).expect(200);
+    expect(retried.body.refreshToken).not.toBe(refreshed.body.refreshToken);
+    // Once the newest token has been used, the old one counts as stolen: refused, and the whole chain revoked
+    const used = await http.post('/api/auth/refresh').send({ refreshToken: retried.body.refreshToken }).expect(200);
     await http.post('/api/auth/refresh').send({ refreshToken }).expect(401);
-    await http.post('/api/auth/refresh').send({ refreshToken: refreshed.body.refreshToken }).expect(401);
+    await http.post('/api/auth/refresh').send({ refreshToken: used.body.refreshToken }).expect(401);
 
     // Fresh sign-in (after the 60 s resend cooldown), then sign out
     await http.post('/api/auth/signin').send({ email }).expect(429);

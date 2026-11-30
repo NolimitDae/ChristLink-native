@@ -54,6 +54,7 @@ import { ACTION_BAR_HEIGHT, EventActionBar } from '../../../components/event/Eve
 import { CheckoutSheet } from '../../../components/event/CheckoutSheet';
 import { InviteSheet } from '../../../components/event/InviteSheet';
 import { RsvpCelebration } from '../../../components/event/RsvpCelebration';
+import { peekEvent } from '../../../lib/eventCache';
 import { SeriesDates } from '../../../components/event/SeriesDates';
 import { useAttendance } from '../../../components/event/useAttendance';
 import { clearEventReminders, setupEventReminders } from '../../../components/event/reminders';
@@ -82,8 +83,9 @@ export default function EventDetailScreen() {
   const attendance = useAttendance(id);
   const friendsMap = useFriendsGoing(id ? [id] : []);
 
-  const [event, setEvent] = useState<Event | null>(null);
-  const [loadState, setLoadState] = useState<LoadState>('loading');
+  // Seen in a list already: show it at once, then refresh from the server (lib/eventCache.ts)
+  const [event, setEvent] = useState<Event | null>(() => peekEvent(id));
+  const [loadState, setLoadState] = useState<LoadState>(() => (peekEvent(id) ? 'ready' : 'loading'));
   const [loadFailed, setLoadFailed] = useState<LoadFailure>('server');
   const [refreshing, setRefreshing] = useState(false);
   const [people, setPeople] = useState<{ attendees: PersonSummary[]; total: number }>({ attendees: [], total: 0 });

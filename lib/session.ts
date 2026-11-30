@@ -28,6 +28,13 @@ const REFRESH_MARGIN_MS = 60_000;
 const CHUNK = 1800;
 
 /**
+ * Readable once the phone has been unlocked since it started, not only while it is unlocked. iOS launches ("prewarms")
+ * apps in the background, sometimes before the phone is unlocked; with the default (while unlocked) the read failed
+ * there and the app came up signed out.
+ */
+const WRITE_OPTIONS = { keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK };
+
+/**
  * Chunks are written under a new generation and only then does the pointer (`<key>__n` = "gen:count") switch,
  * so a kill mid-write leaves the previous value readable.
  */
@@ -47,9 +54,9 @@ export const chunkedSecureStore = {
     const gen = oldGen === 'a' ? 'b' : 'a';
     const count = Math.max(1, Math.ceil(value.length / CHUNK));
     for (let i = 0; i < count; i++) {
-      await SecureStore.setItemAsync(`${key}__${gen}_${i}`, value.slice(i * CHUNK, (i + 1) * CHUNK));
+      await SecureStore.setItemAsync(`${key}__${gen}_${i}`, value.slice(i * CHUNK, (i + 1) * CHUNK), WRITE_OPTIONS);
     }
-    await SecureStore.setItemAsync(`${key}__n`, `${gen}:${count}`);
+    await SecureStore.setItemAsync(`${key}__n`, `${gen}:${count}`, WRITE_OPTIONS);
     await removeGen(key, oldGen, Number(oldN));
   },
   async removeItem(key: string): Promise<void> {
@@ -92,18 +99,33 @@ export async function setSession(s: StoredSession | null): Promise<void> {
   }
 }
 
-/** Reads the stored session once at startup; requests made meanwhile wait for it. */
+let readFailed = false;
+
+/** True when the last read of the stored session failed (e.g. the keychain was locked); call loadSession() again. */
+export function sessionReadFailed(): boolean {
+  return readFailed;
+}
+
+/**
+ * Reads the stored session at startup; requests made meanwhile wait for it. A failed read (locked keychain) is not
+ * remembered as "signed out": the next call reads again.
+ */
 export function loadSession(): Promise<StoredSession | null> {
   loading ??= chunkedSecureStore
     .getItem(KEY)
     .then(raw => {
+      readFailed = false;
       const s = raw ? (JSON.parse(raw) as StoredSession) : null;
       current = s?.accessToken && s.refreshToken && s.user?.id ? s : null;
+      // Re-save once so sessions written before WRITE_OPTIONS become readable before unlock too
+      if (current && raw) void chunkedSecureStore.setItem(KEY, raw).catch(() => undefined);
       return current;
     })
     .catch(err => {
       logger.warn('Stored session unreadable', { error: String(err) });
-      return null;
+      readFailed = true;
+      loading = null;
+      return current;
     });
   return loading;
 }
