@@ -509,3 +509,14 @@ export interface ReportQueueItem {
   preview: string;
   reporter_name: string | null;
 }
+
+/** A host's question to an event's attendees (GET /api/events/:id/polls). */
+export interface EventPoll {
+  id: string;
+  question: string;
+  closed: boolean;
+  total_votes: number;
+  /** The viewer's chosen option id (null when signed out or not voted). */
+  my_vote: string | null;
+  options: { id: string; label: string; votes: number }[];
+}

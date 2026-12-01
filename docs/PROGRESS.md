@@ -1114,3 +1114,18 @@ skeletons for seconds, and "Draft — pending legal review" on the terms.
 - Create a paid event on iPhone: no card form, "comes out of your first ticket sales", Publish works.
 - Post "sh1t" in Community: blocked. Quote "the cock crew": allowed.
 - A ticket page shows no Wallet button unless APPLE_PASS_* is set in Railway.
+
+## 2026-12-01 — Stay signed in on iPhone, instant event pages, event polls
+
+**Changed**
+- TestFlight sign-out fixed: session saved with keychain "after first unlock" (iOS prewarm launches before unlock
+  couldn't read it) and a failed read is retried; the server accepts a refresh retried within 10 minutes when the
+  new token was never used (iOS suspending the app mid-refresh used to log people out).
+- Event pages open instantly from events already loaded in lists (`lib/eventCache.ts`), then refresh.
+- Event polls: hosts add a question with 2-6 choices (Create event → Basics → "Add a poll", or on the event page);
+  signed-in people vote, change or take back their vote; results show after voting; host can close, reopen, delete.
+  Migration `20261201000000_event_polls`.
+
+**Test (needs a new iOS build)**
+- Stay signed in: open the app after a few hours / after a restart.
+- Create an event with a poll; vote from another account; close it as host.

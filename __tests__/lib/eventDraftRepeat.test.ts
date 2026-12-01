@@ -48,3 +48,15 @@ describe('repeating events in the create form', () => {
     expect(draftFromEvent({ ...ev, series: null, repeat_rule: null }).repeat).toBe('none');
   });
 });
+
+describe('event polls in the create form', () => {
+  it('needs a question and 2-6 different choices when turned on', () => {
+    const { cleanPoll } = require('../../lib/polls');
+    expect(cleanPoll('Which book?', ['John', ' Acts ', 'John', ''])).toEqual({ question: 'Which book?', options: ['John', 'Acts'] });
+    expect(cleanPoll('', ['A', 'B'])).toBe('Ask a question');
+    expect(cleanPoll('Q', ['A', 'A'])).toMatch(/at least 2/);
+    expect(validateDraft(draft({ poll_on: true, poll_question: 'Q', poll_options: ['A', ''] }), { editing: false, now: NOW }).poll).toMatch(/at least 2/);
+    expect(validateDraft(draft({ poll_on: true, poll_question: 'Q', poll_options: ['A', 'B'] }), { editing: false, now: NOW }).poll).toBeUndefined();
+    expect(validateDraft(draft({ poll_on: false, poll_question: '', poll_options: ['', ''] }), { editing: false, now: NOW }).poll).toBeUndefined();
+  });
+});

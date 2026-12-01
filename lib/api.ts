@@ -2,6 +2,7 @@ import { API_BASE, API_TIMEOUT_MS, API_MAX_RETRIES } from './constants';
 import { logger } from './logger';
 import { getAccessToken, refreshSession } from './session';
 import type {
+  EventPoll,
   AppNotification,
   CommunityPost,
   CommunityPostsResponse,
@@ -300,6 +301,33 @@ export function cancelEvent(
   scope?: 'following',
 ): Promise<{ success: boolean; action: 'cancelled' | 'deleted' | 'series_ended'; dates?: number }> {
   return apiFetch(`/api/events/${id}${scope ? `?scope=${scope}` : ''}`, { method: 'DELETE' }, accessToken);
+}
+
+// ── Event polls ──────────────────────────────────────────────
+export async function getEventPolls(eventId: string, accessToken?: string): Promise<EventPoll[]> {
+  return (await apiFetch<{ polls: EventPoll[] }>(`/api/events/${encodeURIComponent(eventId)}/polls`, {}, accessToken)).polls ?? [];
+}
+
+/** Host only: a question with 2-6 choices. */
+export function createEventPoll(eventId: string, poll: { question: string; options: string[] }, accessToken: string): Promise<EventPoll> {
+  return apiFetch(`/api/events/${encodeURIComponent(eventId)}/polls`, json(poll), accessToken);
+}
+
+export function votePoll(pollId: string, optionId: string, accessToken: string): Promise<EventPoll> {
+  return apiFetch(`/api/polls/${pollId}/vote`, json({ optionId }), accessToken);
+}
+
+export function unvotePoll(pollId: string, accessToken: string): Promise<EventPoll> {
+  return apiFetch(`/api/polls/${pollId}/vote`, { method: 'DELETE' }, accessToken);
+}
+
+/** Host only: stop (or reopen) voting. */
+export function setPollClosed(pollId: string, closed: boolean, accessToken: string): Promise<EventPoll> {
+  return apiFetch(`/api/polls/${pollId}`, json({ closed }, 'PATCH'), accessToken);
+}
+
+export function deletePoll(pollId: string, accessToken: string): Promise<{ success: boolean }> {
+  return apiFetch(`/api/polls/${pollId}`, { method: 'DELETE' }, accessToken);
 }
 
 export function publishEvent(id: string, accessToken: string): Promise<unknown> {

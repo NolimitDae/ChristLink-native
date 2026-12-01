@@ -1,4 +1,5 @@
 import { createEventSchema } from '../../lib/validation';
+import { cleanPoll } from '../../lib/polls';
 import { parseDollarsToCents } from '../../lib/fees';
 import { deviceTimeZone, isRepeatRule, localDay, type RepeatChoice } from '../../lib/eventRepeat';
 import type { CreateEventPayload, Event, EventFormat, TicketType } from '../../lib/types';
@@ -35,6 +36,10 @@ export interface EventDraft {
   tickets: TicketDraft[];
   /** Repeating free event (docs/RECURRING.md). Set while creating; fixed once the first date is published. */
   repeat: RepeatChoice;
+  /** Optional poll created with a new event (components/event/EventPolls.tsx). */
+  poll_on: boolean;
+  poll_question: string;
+  poll_options: string[];
   /** Last day it may happen; null = keeps going (the server stops after a year). */
   repeat_until: Date | null;
 }
@@ -75,6 +80,9 @@ export function emptyDraft(): EventDraft {
     tickets: [newTicket('General admission')],
     repeat: 'none',
     repeat_until: null,
+    poll_on: false,
+    poll_question: '',
+    poll_options: ['', ''],
   };
 }
 
@@ -106,6 +114,9 @@ export function draftFromEvent(e: Event): EventDraft {
     tickets: [],
     repeat: isRepeatRule(e.series?.rule) ? e.series.rule : isRepeatRule(e.repeat_rule) ? e.repeat_rule : 'none',
     repeat_until: toDate(e.series?.until),
+    poll_on: false,
+    poll_question: '',
+    poll_options: ['', ''],
   };
 }
 
@@ -206,7 +217,7 @@ function zodErrors(d: EventDraft): DraftErrors {
 }
 
 const STEP_FIELDS: Record<number, string[]> = {
-  0: ['name', 'description', 'event_type', 'age_group'],
+  0: ['name', 'description', 'event_type', 'age_group', 'poll'],
   1: ['start_date', 'end_date', 'publish_at', 'venue_name', 'address', 'city', 'state', 'zip', 'online_url', 'max_capacity', 'format', 'repeat_until'],
   2: ['tickets'],
 };
@@ -226,6 +237,10 @@ export function validateDraft(d: EventDraft, opts: { editing: boolean; now?: num
     if (!d.publish_at) errs.publish_at = 'Choose when to publish';
     else if (d.publish_at.getTime() <= now) errs.publish_at = 'Publish time must be in the future';
     else if (d.start && d.publish_at.getTime() >= d.start.getTime()) errs.publish_at = 'Publish before the event starts';
+  }
+  if (d.poll_on && !opts.editing) {
+    const p = cleanPoll(d.poll_question, d.poll_options);
+    if (typeof p === 'string') errs.poll = p;
   }
   if (d.repeat !== 'none') {
     if (d.is_paid) errs.tickets = 'Repeating events are free to attend. Make it a one-time event to sell tickets.';

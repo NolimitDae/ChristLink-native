@@ -56,6 +56,7 @@ import { InviteSheet } from '../../../components/event/InviteSheet';
 import { RsvpCelebration } from '../../../components/event/RsvpCelebration';
 import { peekEvent } from '../../../lib/eventCache';
 import { SeriesDates } from '../../../components/event/SeriesDates';
+import { EventPolls } from '../../../components/event/EventPolls';
 import { useAttendance } from '../../../components/event/useAttendance';
 import { clearEventReminders, setupEventReminders } from '../../../components/event/reminders';
 import { LoadError } from '../../../components/LoadError';
@@ -674,6 +675,12 @@ export default function EventDetailScreen() {
             sub={event.max_capacity ? `of ${event.max_capacity} spots` : event.going_count === 1 ? 'person' : 'people'}
           />
         </InfoGrid>
+
+        {!repost ? (
+          <View style={s.section}>
+            <EventPolls eventId={event.id} isHost={isHost} token={token} requireAuth={requireAuth} />
+          </View>
+        ) : null}
 
         {event.series ? (
           <View style={s.section}>
