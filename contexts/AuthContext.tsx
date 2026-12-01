@@ -4,7 +4,7 @@ import * as Sentry from '@sentry/react-native';
 import { getProfile, requestSignInCode, revokeRefreshToken, verifySignInCode } from '../lib/api';
 import { deletePushToken } from '../lib/features';
 import { currentPushToken } from '../lib/notifications';
-import { getSession, loadSession, onSessionChange, refreshSession, sessionFromTokens, setSession, type StoredSession } from '../lib/session';
+import { getSession, loadSession, onSessionChange, refreshSession, sessionFromTokens, sessionReadFailed, setSession, type StoredSession } from '../lib/session';
 import { storage } from '../lib/storage';
 import { logger } from '../lib/logger';
 import type { Profile } from '../lib/types';
@@ -74,6 +74,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       .finally(() => setLoading(false));
 
     const sub = AppState.addEventListener('change', state => {
+      // The keychain was locked when the app started in the background: read the session again now
+      if (state === 'active' && !getSession() && sessionReadFailed()) {
+        loadSession().then(r => {
+          if (!r) return;
+          setAuthSession(toAuthSession(r));
+          fetchProfile();
+        });
+        return;
+      }
       const s = getSession();
       if (state === 'active' && s && s.expiresAt - Date.now() < FOREGROUND_REFRESH_MS) refreshSession();
     });

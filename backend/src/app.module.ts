@@ -18,6 +18,7 @@ import { RsvpModule } from './modules/rsvp/rsvp.module';
 import { PaymentsModule } from './modules/payments/payments.module';
 import { VersesModule } from './modules/verses/verses.module';
 import { SettingsModule } from './modules/settings/settings.module';
+import { PollsModule } from './modules/polls/polls.module';
 import { FriendsModule } from './modules/friends/friends.module';
 import { PrayersModule } from './modules/prayers/prayers.module';
 import { ReportsModule } from './modules/reports/reports.module';
@@ -57,6 +58,7 @@ import { WaitlistModule } from './modules/waitlist/waitlist.module';
     ChurchesModule,
     ServeModule,
     WaitlistModule,
+    PollsModule,
   ],
   controllers: [HealthController],
   providers: [

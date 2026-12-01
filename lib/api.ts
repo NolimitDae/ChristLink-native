@@ -2,6 +2,7 @@ import { API_BASE, API_TIMEOUT_MS, API_MAX_RETRIES } from './constants';
 import { logger } from './logger';
 import { getAccessToken, refreshSession } from './session';
 import type {
+  EventPoll,
   AppNotification,
   CommunityPost,
   CommunityPostsResponse,
@@ -28,6 +29,7 @@ import type {
   TicketType,
   TicketVerifyResult,
 } from './types';
+import { rememberEvents } from './eventCache';
 
 export class ApiError extends Error {
   constructor(
@@ -268,11 +270,15 @@ export async function getEvents(params: GetEventsParams = {}): Promise<EventsRes
   if (rest.offset !== undefined) qs.set('offset', String(rest.offset));
   const query = qs.toString() ? `?${qs.toString()}` : '';
   const res = await apiFetch<{ events?: RawEvent[] }>(`/api/events${query}`, {}, undefined, signal);
-  return { events: (res.events ?? []).map(normalizeEvent) };
+  const events = (res.events ?? []).map(normalizeEvent);
+  rememberEvents(events);
+  return { events };
 }
 
 export async function getEvent(id: string, accessToken?: string, signal?: AbortSignal): Promise<Event> {
-  return normalizeEvent(await apiFetch<RawEvent>(`/api/events/${encodeURIComponent(id)}`, {}, accessToken, signal));
+  const ev = normalizeEvent(await apiFetch<RawEvent>(`/api/events/${encodeURIComponent(id)}`, {}, accessToken, signal));
+  rememberEvents([ev]);
+  return ev;
 }
 
 export async function createEvent(payload: CreateEventPayload, accessToken: string): Promise<Event> {
@@ -295,6 +301,33 @@ export function cancelEvent(
   scope?: 'following',
 ): Promise<{ success: boolean; action: 'cancelled' | 'deleted' | 'series_ended'; dates?: number }> {
   return apiFetch(`/api/events/${id}${scope ? `?scope=${scope}` : ''}`, { method: 'DELETE' }, accessToken);
+}
+
+// ── Event polls ──────────────────────────────────────────────
+export async function getEventPolls(eventId: string, accessToken?: string): Promise<EventPoll[]> {
+  return (await apiFetch<{ polls: EventPoll[] }>(`/api/events/${encodeURIComponent(eventId)}/polls`, {}, accessToken)).polls ?? [];
+}
+
+/** Host only: a question with 2-6 choices. */
+export function createEventPoll(eventId: string, poll: { question: string; options: string[] }, accessToken: string): Promise<EventPoll> {
+  return apiFetch(`/api/events/${encodeURIComponent(eventId)}/polls`, json(poll), accessToken);
+}
+
+export function votePoll(pollId: string, optionId: string, accessToken: string): Promise<EventPoll> {
+  return apiFetch(`/api/polls/${pollId}/vote`, json({ optionId }), accessToken);
+}
+
+export function unvotePoll(pollId: string, accessToken: string): Promise<EventPoll> {
+  return apiFetch(`/api/polls/${pollId}/vote`, { method: 'DELETE' }, accessToken);
+}
+
+/** Host only: stop (or reopen) voting. */
+export function setPollClosed(pollId: string, closed: boolean, accessToken: string): Promise<EventPoll> {
+  return apiFetch(`/api/polls/${pollId}`, json({ closed }, 'PATCH'), accessToken);
+}
+
+export function deletePoll(pollId: string, accessToken: string): Promise<{ success: boolean }> {
+  return apiFetch(`/api/polls/${pollId}`, { method: 'DELETE' }, accessToken);
 }
 
 export function publishEvent(id: string, accessToken: string): Promise<unknown> {

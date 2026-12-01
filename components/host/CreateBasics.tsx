@@ -9,6 +9,7 @@ import { AppText, Chip, Field, IconButton, ListRow } from '../ui';
 import { errorMessage } from './errors';
 import type { StepProps } from './eventDraft';
 import { pickImage } from './pickImage';
+import { PollEditor } from '../event/EventPolls';
 
 const TYPES = EVENT_TYPES.filter(x => x !== 'All');
 const MAX_GALLERY = 6;
@@ -38,7 +39,7 @@ export function ChipWrap<T extends string>({ options, value, onChange, labels }:
   );
 }
 
-export function CreateBasics({ draft, update, errors, token }: StepProps & { token: string }) {
+export function CreateBasics({ draft, update, errors, token, editing }: StepProps & { token: string }) {
   const t = useTheme();
   const s = useStyles();
   const { showToast } = useToast();
@@ -170,9 +171,32 @@ export function CreateBasics({ draft, update, errors, token }: StepProps & { tok
           subtitle="Let guests chat and ask questions before the event"
           toggle={draft.forum_enabled}
           onToggle={forum_enabled => update({ forum_enabled })}
-          last
+          last={editing}
         />
+        {editing ? null : (
+          <ListRow
+            icon="stats-chart-outline"
+            title="Add a poll"
+            subtitle="Ask guests a question, like which topic to cover"
+            toggle={draft.poll_on}
+            onToggle={poll_on => update({ poll_on })}
+            last
+          />
+        )}
       </View>
+      {draft.poll_on && !editing ? (
+        <PollEditor
+          question={draft.poll_question}
+          options={draft.poll_options}
+          onChange={p => update({ poll_question: p.question, poll_options: p.options })}
+          error={errors.poll}
+        />
+      ) : null}
+      {editing ? (
+        <AppText variant="caption" tone="faint">
+          Add or manage polls on the event page.
+        </AppText>
+      ) : null}
     </View>
   );
 }

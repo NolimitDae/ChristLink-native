@@ -26,6 +26,9 @@ export function normalizeEmail(email: unknown): string {
   return e;
 }
 
+/** A refresh retried with the token it just replaced (lost answer) is accepted for this long; see refresh(). */
+const REUSE_GRACE_MS = 10 * 60_000;
+
 @Injectable()
 export class AuthService {
   private readonly logger = new Logger('Auth');
@@ -153,8 +156,13 @@ export class AuthService {
     return { accessToken, refreshToken, expiresIn: ACCESS_TOKEN_SECONDS, refreshTokenId: row.id };
   }
 
-  /** Rotates the refresh token. Presenting an already-rotated token revokes every token issued after it. */
-  async refresh(refreshToken: unknown) {
+  /**
+   * Rotates the refresh token. Presenting an already-rotated token revokes every token issued after it (theft), with
+   * one exception: a retry. A phone can lose the server's answer (iOS suspends the app mid-request, the network drops)
+   * and send the same token again. When that happens within REUSE_GRACE_MS and the token that replaced it was never
+   * used, the unused one is retired and a new pair issued, instead of signing the person out.
+   */
+  async refresh(refreshToken: unknown, attempt = 0): Promise<Omit<Awaited<ReturnType<AuthService['issueTokens']>>, 'refreshTokenId'>> {
     if (!refreshToken || typeof refreshToken !== 'string') throw new BadRequestException('Refresh token required.');
     const expired = new UnauthorizedException('Session expired. Please sign in again.');
     const row = await this.prisma.refresh_tokens.findUnique({
@@ -163,6 +171,19 @@ export class AuthService {
     });
     if (!row) throw expired;
     if (row.revoked_at) {
+      const replacement = row.replaced_by
+        ? await this.prisma.refresh_tokens.findUnique({ where: { id: row.replaced_by }, select: { id: true, revoked_at: true } })
+        : null;
+      const retry = replacement && !replacement.revoked_at && Date.now() - row.revoked_at.getTime() < REUSE_GRACE_MS;
+      if (retry && row.expires_at > new Date()) {
+        const { refreshTokenId, ...tokens } = await this.issueTokens(row.user_id, row.users.email);
+        const { count } = await this.prisma.refresh_tokens.updateMany({
+          where: { id: replacement.id, revoked_at: null },
+          data: { revoked_at: new Date(), replaced_by: refreshTokenId },
+        });
+        if (count === 1) return tokens;
+        await this.prisma.refresh_tokens.updateMany({ where: { id: refreshTokenId }, data: { revoked_at: new Date() } });
+      }
       await this.revokeChain(row.replaced_by);
       this.logger.warn(`Refresh token reuse detected for user ${row.user_id}; revoked its chain`);
       throw expired;
@@ -170,13 +191,14 @@ export class AuthService {
     if (row.expires_at < new Date()) throw expired;
 
     const { refreshTokenId, ...tokens } = await this.issueTokens(row.user_id, row.users.email);
-    // Conditional update: if two requests race with the same token, only one wins; the loser counts as reuse.
+    // Conditional update: if two requests race with the same token, only one wins; the other is treated as a retry
     const { count } = await this.prisma.refresh_tokens.updateMany({
       where: { id: row.id, revoked_at: null },
       data: { revoked_at: new Date(), replaced_by: refreshTokenId },
     });
     if (count === 0) {
-      await this.revokeChain(refreshTokenId);
+      await this.prisma.refresh_tokens.updateMany({ where: { id: refreshTokenId }, data: { revoked_at: new Date() } });
+      if (attempt === 0) return this.refresh(refreshToken, 1);
       throw expired;
     }
     return tokens;

@@ -11,6 +11,7 @@ import { useToast } from '../../contexts/ToastContext';
 import {
   chargeListingFee,
   createEvent,
+  createEventPoll,
   createTicketType,
   listingFeeFromSales,
   getEvent,
@@ -25,6 +26,7 @@ import { LISTING_FEE_CENTS, listingFeeFromSales as feeFromSalesOn } from '../../
 import { haptic } from '../../lib/haptics';
 import type { Event } from '../../lib/types';
 import { EventCard } from '../../components/EventCard';
+import { cleanPoll } from '../../lib/polls';
 import { AppText, Button, EmptyState, LightBurst, Screen, Segmented, Skeleton, SkeletonGroup } from '../../components/ui';
 import { StepProgress } from '../../components/host/StepProgress';
 import { CreateBasics } from '../../components/host/CreateBasics';
@@ -212,6 +214,10 @@ export default function CreateEventScreen() {
       const ev = await createEvent(payload, token);
       id = ev.id;
       createdId.current = id;
+      if (draft.poll_on) {
+        const poll = cleanPoll(draft.poll_question, draft.poll_options);
+        if (typeof poll !== 'string') await createEventPoll(id, poll, token);
+      }
     }
     if (!existing && draft.is_paid) {
       for (const [sort_order, tk] of draft.tickets.entries()) {
