@@ -22,7 +22,9 @@ describe('parseDataUrl', () => {
 
   it('rejects disallowed types, mismatched content and oversize files', () => {
     expect(() => parseDataUrl(`data:text/html;base64,${png}`)).toThrow('Unsupported file type.');
-    expect(() => parseDataUrl(`data:image/jpeg;base64,${png}`)).toThrow('does not match');
+    // Mislabelled but really an allowed image (iOS re-encodes picks): stored as what it is
+    expect(parseDataUrl(`data:image/jpeg;base64,${png}`).type).toBe('image/png');
+    expect(() => parseDataUrl(`data:image/jpeg;base64,${Buffer.from('<html>hi</html>').toString('base64')}`)).toThrow('does not match');
     expect(() => parseDataUrl(`data:image/png;base64,${png}`, { maxBytes: 4 })).toThrow('under');
     expect(() => parseDataUrl('nope')).toThrow('Invalid image data.');
   });
