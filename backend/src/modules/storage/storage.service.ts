@@ -116,8 +116,12 @@ export function parseDataUrl(
   const buffer = Buffer.from(match[2], 'base64');
   if (!buffer.length) throw new BadRequestException('Invalid image data.');
   if (buffer.length > maxBytes) throw new PayloadTooLargeException(`File must be under ${mb(maxBytes)}.`);
-  if (!matchesMagicBytes(type, buffer)) throw new BadRequestException('File content does not match its type.');
-  return { buffer, type };
+  if (matchesMagicBytes(type, buffer)) return { buffer, type };
+  // iOS often labels a photo with its library format (HEIC, PNG) while sending the JPEG it re-encoded: trust the bytes
+  // when they are another allowed type
+  const actual = allowed.find(t => t !== type && t in IMAGE_TYPES && matchesMagicBytes(t, buffer));
+  if (!actual) throw new BadRequestException('File content does not match its type.');
+  return { buffer, type: actual };
 }
 
 function matchesMagicBytes(type: string, b: Buffer): boolean {
