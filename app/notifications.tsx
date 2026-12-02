@@ -1,14 +1,15 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { FlatList, Pressable, RefreshControl, View } from 'react-native';
+import { FlatList, RefreshControl, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useAuth } from '../contexts/AuthContext';
 import { useGettingStarted } from '../contexts/GettingStartedContext';
 import { makeStyles, useTheme } from '../contexts/ThemeContext';
-import { getNotifications, markAllNotificationsRead } from '../lib/api';
+import { getEvent, getNotifications, markAllNotificationsRead } from '../lib/api';
+import { peekEvent } from '../lib/eventCache';
 import { timeAgo } from '../lib/format';
 import { routeForNotification, setBadgeCount } from '../lib/notifications';
 import type { AppNotification } from '../lib/types';
-import { AppText, EmptyState, ListSkeleton, Screen } from '../components/ui';
+import { AppText, EmptyState, ListSkeleton, PressScale, Screen } from '../components/ui';
 import { AppIcon, type AppIconName } from '../components/icons/AppIcon';
 import { LoadError } from '../components/LoadError';
 import { EditProfileSheet } from '../components/profile/EditProfileSheet';
@@ -85,6 +86,12 @@ export default function NotificationsScreen() {
     );
   }
 
+  // Touch-down starts loading the event, so the page usually arrives filled in instead of on a skeleton
+  const prefetch = (n: AppNotification) => {
+    const id = /^\/event\/([^/?]+)/.exec(routeForNotification(n.data ?? null) ?? '')?.[1];
+    if (id && !peekEvent(id)) getEvent(id, session?.access_token).catch(() => undefined);
+  };
+
   const open = (n: AppNotification) => {
     const route = routeForNotification(n.data ?? null);
     if (route && route !== '/notifications') router.push(route);
@@ -112,11 +119,13 @@ export default function NotificationsScreen() {
             )
           }
           renderItem={({ item }) => (
-            <Pressable
+            <PressScale
+              scaleTo={0.98}
+              onPressIn={() => prefetch(item)}
               onPress={() => open(item)}
               accessibilityRole="button"
               accessibilityLabel={`${item.read ? '' : 'Unread. '}${item.title}. ${item.body ?? ''}. ${timeAgo(item.created_at)}`}
-              style={({ pressed }) => [s.row, !item.read && s.unreadRow, { opacity: pressed ? 0.7 : 1 }]}
+              style={[s.row, !item.read && s.unreadRow]}
             >
               <View style={s.icon}>
                 <AppIcon name={ICONS[item.type] ?? 'notifications-outline'} size={22} color={item.read ? t.c.textMuted : t.c.goldText} />
@@ -135,7 +144,7 @@ export default function NotificationsScreen() {
                 </AppText>
               </View>
               {!item.read ? <View style={s.dot} accessibilityElementsHidden /> : null}
-            </Pressable>
+            </PressScale>
           )}
         />
       )}

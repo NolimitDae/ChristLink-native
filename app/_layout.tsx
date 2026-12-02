@@ -144,14 +144,16 @@ function RootNavigator() {
   return (
     <>
       <StatusBar style={t.scheme === 'dark' ? 'light' : 'dark'} />
-      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: t.c.bg }, animation: 'slide_from_right' }}>
+      {/* The platform's own push (iOS: parallax + swipe back from the edge; Android: its system transition). Reduce
+          Motion: a crossfade. Modals use the native card sheet (drag down to dismiss). */}
+      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: t.c.bg }, animation: t.reduceMotion ? 'fade' : 'default' }}>
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="onboarding" options={{ animation: 'fade', gestureEnabled: false }} />
         <Stack.Screen name="welcome" options={{ animation: 'fade' }} />
         <Stack.Screen name="get-started" options={{ animation: 'fade', gestureEnabled: false }} />
-        <Stack.Screen name="auth" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
-        <Stack.Screen name="ticket/[id]" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
-        <Stack.Screen name="host/scan" options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom' }} />
+        <Stack.Screen name="auth" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="ticket/[id]" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="host/scan" options={{ presentation: 'fullScreenModal' }} />
       </Stack>
       <OfflineBanner />
       <EventQuickActionsHost />
