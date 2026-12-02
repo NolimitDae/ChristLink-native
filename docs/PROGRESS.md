@@ -1129,3 +1129,10 @@ skeletons for seconds, and "Draft — pending legal review" on the terms.
 **Test (needs a new iOS build)**
 - Stay signed in: open the app after a few hours / after a restart.
 - Create an event with a poll; vote from another account; close it as host.
+
+## 2026-12-01 — TestFlight build 3, iPhone uploads
+- Changed: build 3 (sign-in fix, instant event pages, polls) is in TestFlight and attached to version 1.0. Photo
+  uploads from iPhone failed with "File content does not match its type" (the picker labels a re-encoded JPEG as
+  HEIC/PNG); the server now stores the allowed image type the bytes show (PR 27, live).
+- Not finished: App Review contact phone + sign-in notes, App Privacy answers, Submit for Review (owner).
+- Test: cover photo, gallery and profile photo uploads in build 3; staying signed in; polls.

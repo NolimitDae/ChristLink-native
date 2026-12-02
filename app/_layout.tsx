@@ -27,6 +27,7 @@ import { EventQuickActionsHost } from '../components/EventQuickActions';
 import { GettingStartedHost } from '../components/setup/GettingStartedHost';
 import { GettingStartedProvider } from '../contexts/GettingStartedContext';
 import { legacyHashRoute } from '../lib/legacyLinks';
+import { AnimatedSplash } from '../components/brand/AnimatedSplash';
 
 SplashScreen.preventAutoHideAsync().catch(() => undefined);
 
@@ -130,7 +131,15 @@ function RootNavigator() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lastResponse, session?.user.id, loading, onboardingDone]);
 
-  if (loading || onboardingDone === null) return <View style={{ flex: 1, backgroundColor: t.c.bg }} />;
+  const ready = !loading && onboardingDone !== null;
+  // Phones: the logo animates away once the first screen is ready (the web has its own first paint)
+  const splash = Platform.OS === 'web' ? null : <AnimatedSplash ready={ready} />;
+  if (!ready)
+    return (
+      <View style={{ flex: 1, backgroundColor: t.c.bg }}>
+        {splash}
+      </View>
+    );
 
   return (
     <>
@@ -147,6 +156,7 @@ function RootNavigator() {
       <OfflineBanner />
       <EventQuickActionsHost />
       <GettingStartedHost />
+      {splash}
     </>
   );
 }
