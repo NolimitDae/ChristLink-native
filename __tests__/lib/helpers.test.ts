@@ -1,4 +1,4 @@
-import { eventGlyph, eventShareUrl, isSoldOut, locationLabel, minTicketPrice, priceLabel } from '../../lib/eventHelpers';
+import { eventGlyph, eventShareUrl, isSoldOut, shortCodeFrom, slugify, locationLabel, minTicketPrice, priceLabel } from '../../lib/eventHelpers';
 import { buildTheme, resolveScheme, shadow } from '../../lib/theme';
 import {
   dateBlockParts,
@@ -48,6 +48,14 @@ describe('event helpers', () => {
 
   it('share URL and glyphs', () => {
     expect(eventShareUrl('e1')).toBe('https://christlinksocial.com/event/e1');
+    const id = 'ffeabba5-f755-4f4a-8fdd-119608b30607';
+    expect(eventShareUrl(id, 'DW Bible Study')).toBe('https://christlinksocial.com/e/dw-bible-study-ffeabba5');
+    expect(eventShareUrl(id, 'Café Worship!! ')).toBe('https://christlinksocial.com/e/cafe-worship-ffeabba5');
+    expect(eventShareUrl(id, '礼拝')).toBe('https://christlinksocial.com/e/ffeabba5');
+    expect(slugify('a'.repeat(60)).length).toBe(40);
+    expect(shortCodeFrom('dw-bible-study-ffeabba5')).toBe('ffeabba5');
+    expect(shortCodeFrom('ffeabba5')).toBe('ffeabba5');
+    expect(shortCodeFrom('bible-study')).toBeNull();
     expect(eventGlyph({ emoji: '🔥' })).toBe('🔥');
     expect(eventGlyph({ event_type: 'Bible Study' })).toBe('📖');
     expect(eventGlyph({ event_type: 'Unknown' })).toBe('✝️');

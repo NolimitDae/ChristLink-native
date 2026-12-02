@@ -121,8 +121,9 @@ export class EventsService {
     return { events };
   }
 
-  async get(id: string, viewerId?: string) {
-    if (!isUuid(id)) throw new NotFoundException('Event not found.');
+  async get(idOrCode: string, viewerId?: string) {
+    const id = isUuid(idOrCode) ? idOrCode : await this.idFromShortCode(idOrCode);
+    if (!id) throw new NotFoundException('Event not found.');
     const [ev] = await this.prisma.$queryRaw<EventRow[]>(eventsWithDetails(Prisma.sql`e.id = ${id}::uuid`));
     if (!ev) throw new NotFoundException('Event not found.');
     // Drafts are private to their host (and admins); server.js showed them to anyone with the id
@@ -132,6 +133,18 @@ export class EventsService {
     }
     if (ev.series_id) ev.series = await seriesSummary(this.prisma, ev.series_id as string, ev.status === 'draft');
     return ev;
+  }
+
+  /**
+   * Share links (christlinksocial.com/e/<name>-<code>) carry the first 8 characters of the event id. Only public
+   * events resolve this way; the newest wins in the (very unlikely) case two ids share a start.
+   */
+  private async idFromShortCode(code: string): Promise<string | null> {
+    if (!/^[0-9a-f]{8}$/.test(code)) return null;
+    const [row] = await this.prisma.$queryRaw<{ id: string }[]>(
+      Prisma.sql`SELECT id::text AS id FROM events WHERE id::text LIKE ${`${code}%`} AND status <> 'draft' ORDER BY created_at DESC LIMIT 1`,
+    );
+    return row?.id ?? null;
   }
 
   async create(userId: string, body: Body) {

@@ -212,7 +212,7 @@ export default function TicketScreen() {
         end: ticket.event_end_date,
         location: venue || null,
         notes: `Ticket ${code} · ${typeName} × ${ticket.quantity}`,
-        url: eventShareUrl(ticket.event_id),
+        url: eventShareUrl(ticket.event_id, ticket.event_name),
       });
       if (result === 'saved') {
         haptic.success();

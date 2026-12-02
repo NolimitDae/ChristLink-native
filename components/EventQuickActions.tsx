@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Share, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { shareLink } from '../lib/share';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../contexts/ThemeContext';
 import { useAppData } from '../contexts/AppDataContext';
@@ -72,9 +73,9 @@ export function EventQuickActionsHost() {
             icon="share-outline"
             title="Share"
             onPress={run(async ev => {
-              const url = eventShareUrl(ev.id);
+              const url = eventShareUrl(ev.id, ev.name);
               try {
-                await Share.share({ message: `${ev.name} — ${url}`, url, title: ev.name });
+                await shareLink(ev.name, url);
               } catch {
                 showToast('Could not share', 'error');
               }
@@ -92,7 +93,7 @@ export function EventQuickActionsHost() {
                     end: ev.end_date,
                     location: ev.format === 'online' ? ev.online_url : place,
                     notes: ev.description,
-                    url: eventShareUrl(ev.id),
+                    url: eventShareUrl(ev.id, ev.name),
                   });
                   if (result === 'saved') {
                     haptic.success();

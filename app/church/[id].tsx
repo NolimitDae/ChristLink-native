@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
-import { Image, Pressable, RefreshControl, ScrollView, Share, StyleSheet, View } from 'react-native';
+import { Image, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { shareLink } from '../../lib/share';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -154,7 +155,7 @@ export default function ChurchScreen() {
 
   const share = () => {
     setMoreOpen(false);
-    Share.share({ message: `${church.name} on Christ Link Social\n${shareUrl}`, url: shareUrl }).catch(() => undefined);
+    shareLink(`${church.name} on Christ Link Social`, shareUrl).catch(() => undefined);
   };
 
   const subline = [church.denomination, [church.city, church.state].filter(Boolean).join(', ')].filter(Boolean).join(' · ');
