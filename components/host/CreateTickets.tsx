@@ -2,6 +2,7 @@ import React from 'react';
 import { Pressable, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { makeStyles, useTheme } from '../../contexts/ThemeContext';
+import { useToast } from '../../contexts/ToastContext';
 import { computeBreakdown, formatCents } from '../../lib/fees';
 import type { TicketType } from '../../lib/types';
 import { AppText, Button, Card, Field, IconButton, ListRow, Segmented } from '../ui';
@@ -37,6 +38,23 @@ export function CreateTickets(p: TicketsProps) {
   const t = useTheme();
   const s = useStyles();
   const router = useRouter();
+  const { showToast } = useToast();
+
+  // Never ignore a tap silently: say why pricing is fixed, and turn Repeats off when someone picks Paid
+  const choosePricing = (v: 'free' | 'paid') => {
+    const paid = v === 'paid';
+    if (paid === draft.is_paid) return;
+    if (editing) {
+      showToast('Pricing can’t be switched after an event is created. Duplicate the event to change it.', 'info');
+      return;
+    }
+    if (paid && draft.repeat !== 'none') {
+      update({ is_paid: true, repeat: 'none', repeat_until: null });
+      showToast('Paid events don’t repeat, so Repeats is now off.', 'info');
+      return;
+    }
+    update({ is_paid: paid });
+  };
 
   const setTicket = (key: string, patch: Partial<TicketDraft>) =>
     update({ tickets: draft.tickets.map(tk => (tk.key === key ? { ...tk, ...patch } : tk)) });
@@ -49,11 +67,11 @@ export function CreateTickets(p: TicketsProps) {
           { value: 'paid', label: 'Paid' },
         ]}
         value={draft.is_paid ? 'paid' : 'free'}
-        onChange={v => !editing && (draft.repeat === 'none' || v === 'free') && update({ is_paid: v === 'paid' })}
+        onChange={choosePricing}
       />
       {draft.repeat !== 'none' ? (
         <AppText variant="caption" tone={errors.tickets ? 'danger' : 'faint'}>
-          Repeating events are free to attend. To sell tickets, set Repeats to “Doesn’t repeat” on the When & where step.
+          Repeating events are free to attend. Choosing Paid turns Repeats off.
         </AppText>
       ) : null}
       {editing ? (
