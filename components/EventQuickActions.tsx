@@ -93,7 +93,7 @@ export function EventQuickActionsHost() {
                     end: ev.end_date,
                     location: ev.format === 'online' ? ev.online_url : place,
                     notes: ev.description,
-                    url: eventShareUrl(ev.id),
+                    url: eventShareUrl(ev.id, ev.name),
                   });
                   if (result === 'saved') {
                     haptic.success();
