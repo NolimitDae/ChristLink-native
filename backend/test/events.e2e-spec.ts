@@ -118,6 +118,9 @@ describe('Events, RSVP and forum (e2e)', () => {
     await http.patch(`/api/ticket-types/${ticketTypeId}`).set(as('host')).send({ quantity: 3, name: 'General' }).expect(200);
 
     const detail = await http.get(`/api/events/${eventId}`).expect(200);
+    // Share links carry the first 8 characters of the id
+    expect((await http.get(`/api/events/${eventId.slice(0, 8)}`).expect(200)).body.id).toBe(eventId);
+    await http.get('/api/events/zzzzzzzz').expect(404);
     expect(detail.body.ticket_types).toEqual([expect.objectContaining({ id: ticketTypeId, name: 'General', sold: 3 })]);
   });
 

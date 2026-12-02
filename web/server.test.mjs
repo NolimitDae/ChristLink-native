@@ -156,3 +156,33 @@ test('www and other hosts redirect to the canonical domain; health always answer
   // Apple fetches the association file on www too: no redirect
   assert.equal((await get('/.well-known/apple-app-site-association', { host: 'www.christlinksocial.com' })).status, 200);
 });
+
+test('event links: id or short code from the path, and a preview written into the page', async () => {
+  const { eventKeyFor, withEventMeta } = await import('./server.mjs');
+  const id = 'ffeabba5-f755-4f4a-8fdd-119608b30607';
+  assert.equal(eventKeyFor(`/event/${id}`), id);
+  assert.equal(eventKeyFor(`/event/${id}/forum`), id);
+  assert.equal(eventKeyFor('/event/not-an-id'), null);
+  assert.equal(eventKeyFor('/e/dw-bible-study-ffeabba5'), 'ffeabba5');
+  assert.equal(eventKeyFor('/e/ffeabba5'), 'ffeabba5');
+  assert.equal(eventKeyFor('/e/hello'), null);
+  assert.equal(eventKeyFor('/explore'), null);
+
+  const page = `<html><head><title>Christ Link Social</title>
+    <meta name="description" content="site" />
+    <meta property="og:title" content="Christ Link Social" />
+    <meta property="og:description" content="site" />
+    <meta property="og:image" content="https://christlinksocial.com/brand/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+  </head><body></body></html>`;
+  const out = withEventMeta(page, { name: 'Praise "Night" <live>', description: 'Worship & prayer', cover_url: 'https://media.example.com/c.webp' }, 'https://christlinksocial.com/e/x-ffeabba5');
+  assert.match(out, /<title>Praise &quot;Night&quot; &lt;live&gt; · Christ Link Social<\/title>/);
+  assert.match(out, /og:title" content="Praise &quot;Night&quot; &lt;live&gt;"/);
+  assert.match(out, /og:description" content="Worship &amp; prayer"/);
+  assert.match(out, /og:image" content="https:\/\/media.example.com\/c.webp"/);
+  assert.doesNotMatch(out, /og:image:width/);
+  assert.match(out, /og:url" content="https:\/\/christlinksocial.com\/e\/x-ffeabba5"/);
+  // No cover: the brand image stays
+  assert.match(withEventMeta(page, { name: 'A', cover_url: null }, 'u'), /og-image.png/);
+});

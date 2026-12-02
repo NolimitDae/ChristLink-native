@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Pressable, Share, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { shareLink as shareUrlOnce } from '../../lib/share';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useAuth } from '../../contexts/AuthContext';
@@ -90,9 +91,9 @@ export function InviteSheet({ visible, onClose, eventId, eventName }: InviteShee
   };
 
   const shareLink = async () => {
-    const url = eventShareUrl(eventId);
+    const url = eventShareUrl(eventId, eventName);
     try {
-      await Share.share({ message: `Join me at ${eventName}: ${url}`, url });
+      await shareUrlOnce(`Join me at ${eventName}`, url);
     } catch (err) {
       logger.warn('Share failed', { error: String(err) });
     }

@@ -31,8 +31,34 @@ export function isSoldOut(event: Pick<Event, 'max_capacity' | 'going_count' | 't
 
 export const EVENT_URL_BASE = 'https://christlinksocial.com';
 
-export function eventShareUrl(eventId: string): string {
-  return `${EVENT_URL_BASE}/event/${eventId}`;
+/** "DW Bible Study!" → "dw-bible-study": plain letters and digits only, at most 40 characters. */
+export function slugify(text: string | null | undefined): string {
+  return (text ?? '')
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 40)
+    .replace(/-+$/, '');
+}
+
+/**
+ * Share link. With the name: a short link that reads well, christlinksocial.com/e/dw-bible-study-ffeabba5 (the server
+ * resolves the last 8 characters, the start of the event id, so renaming an event never breaks a link). Without it:
+ * the full /event/<id> address.
+ */
+export function eventShareUrl(eventId: string, name?: string | null): string {
+  if (name === undefined || !/^[0-9a-f]{8}/i.test(eventId)) return `${EVENT_URL_BASE}/event/${eventId}`;
+  const code = eventId.slice(0, 8).toLowerCase();
+  const slug = slugify(name);
+  return `${EVENT_URL_BASE}/e/${slug ? `${slug}-` : ''}${code}`;
+}
+
+/** The 8-character code at the end of a /e/ link ("dw-bible-study-ffeabba5" → "ffeabba5"), or null. */
+export function shortCodeFrom(segment: string | null | undefined): string | null {
+  const m = /(?:^|-)([0-9a-f]{8})$/i.exec(segment ?? '');
+  return m ? m[1].toLowerCase() : null;
 }
 
 /** Emoji fallback per event type when there is no cover photo. */

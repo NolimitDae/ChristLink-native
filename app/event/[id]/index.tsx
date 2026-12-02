@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, Animated, Linking, Platform, Pressable, RefreshControl, Share, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Alert, Animated, Linking, Platform, Pressable, RefreshControl, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { shareLink as shareUrlOnce } from '../../../lib/share';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -387,7 +388,7 @@ export default function EventDetailScreen() {
     );
   }
 
-  const url = eventShareUrl(event.id);
+  const url = eventShareUrl(event.id, event.name);
   const timing = eventTiming(event.start_date, event.end_date);
   const ended = timing.kind === 'past';
   const cancelled = event.status === 'cancelled';
@@ -436,7 +437,7 @@ export default function EventDetailScreen() {
 
   const shareLink = async () => {
     try {
-      await Share.share({ message: `${event.name} — ${url}`, url, title: event.name });
+      await shareUrlOnce(event.name, url);
     } catch (err) {
       logger.warn('Share failed', { error: String(err) });
     }

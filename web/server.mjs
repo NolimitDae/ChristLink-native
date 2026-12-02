@@ -65,6 +65,7 @@ export function wellKnown(file, env = process.env) {
             appIDs: [appID],
             components: [
               { '/': '/event/*', comment: 'Event pages open in the app' },
+              { '/': '/e/*', comment: 'Short event links open in the app' },
               { '/': '/church/*', comment: 'Church pages open in the app' },
             ],
           },
@@ -150,23 +151,26 @@ export function preloadLinks(root = ROOT, apiOrigin = PUBLIC_API) {
   return value;
 }
 
-function send(req, res, status, file, urlPath) {
+function send(req, res, status, file, urlPath, override) {
   const ext = path.extname(file).toLowerCase();
   const headers = { ...SECURITY_HEADERS, 'Content-Type': TYPES[ext] || 'application/octet-stream', 'Cache-Control': cacheControlFor(urlPath) };
   if (urlPath === '/index.html') {
     const link = preloadLinks();
     if (link) headers.Link = link;
   }
-  let body = fs.readFileSync(file);
+  // `override`: a page rewritten for one request (an event's link preview); compressed per response, never cached
+  let body = override ?? fs.readFileSync(file);
   if (COMPRESSIBLE.has(ext) && body.length > 1024) {
     const accept = String(req.headers['accept-encoding'] || '');
     const encoding = /\bbr\b/.test(accept) ? 'br' : /\bgzip\b/.test(accept) ? 'gzip' : null;
     if (encoding) {
       const key = `${file}:${encoding}`;
-      if (!compressed.has(key)) {
-        compressed.set(key, encoding === 'br' ? zlib.brotliCompressSync(body, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 9 } }) : zlib.gzipSync(body, { level: 9 }));
+      const squeeze = b => (encoding === 'br' ? zlib.brotliCompressSync(b, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: override ? 5 : 9 } }) : zlib.gzipSync(b, { level: override ? 6 : 9 }));
+      if (override) body = squeeze(body);
+      else {
+        if (!compressed.has(key)) compressed.set(key, squeeze(body));
+        body = compressed.get(key);
       }
-      body = compressed.get(key);
       headers['Content-Encoding'] = encoding;
     }
     headers.Vary = 'Accept-Encoding';
@@ -174,6 +178,77 @@ function send(req, res, status, file, urlPath) {
   headers['Content-Length'] = body.length;
   res.writeHead(status, headers);
   res.end(req.method === 'HEAD' ? undefined : body);
+}
+
+// ---- Link previews for event pages -------------------------------------------------------------------------------
+// iMessage, WhatsApp and social apps read the page's og: tags without running the app, so event links get the
+// event's name, description and cover written into the page here. Any failure serves the plain page.
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** The id (or 8-character short code) an event page path points at, or null. /event/<id>, /e/<name>-<code>. */
+export function eventKeyFor(urlPath) {
+  const full = /^\/event\/([^/]+)/.exec(urlPath);
+  if (full) return UUID.test(full[1]) ? full[1].toLowerCase() : null;
+  const short = /^\/e\/(?:[a-z0-9-]*-)?([0-9a-f]{8})\/?$/i.exec(urlPath);
+  return short ? short[1].toLowerCase() : null;
+}
+
+const escapeHtml = v =>
+  String(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+
+const clip = (text, max) => {
+  const t = String(text || '').replace(/\s+/g, ' ').trim();
+  return t.length > max ? `${t.slice(0, max - 1).trimEnd()}…` : t;
+};
+
+/** The page with the event's title, description and image in its <title>, description and og:/twitter: tags. */
+export function withEventMeta(html, ev, pageUrl) {
+  const title = clip(ev.name, 120) || 'Christ Link Social';
+  const description = clip(ev.description, 200) || [ev.event_type, 'on Christ Link Social'].filter(Boolean).join(' ');
+  const image = /^https:\/\//.test(ev.cover_url || '') ? ev.cover_url : null;
+  let out = html
+    .replace(/<title>[^<]*<\/title>/, `<title>${escapeHtml(title)} · Christ Link Social</title>`)
+    .replace(/(<meta name="description" content=")[^"]*(")/, `$1${escapeHtml(description)}$2`)
+    .replace(/(<meta property="og:title" content=")[^"]*(")/, `$1${escapeHtml(title)}$2`)
+    .replace(/(<meta property="og:description" content=")[^"]*(")/, `$1${escapeHtml(description)}$2`);
+  if (image) {
+    out = out
+      .replace(/(<meta property="og:image" content=")[^"]*(")/, `$1${escapeHtml(image)}$2`)
+      .replace(/\s*<meta property="og:image:(width|height)" content="[^"]*" \/>/g, '');
+  }
+  const extra = [`<meta property="og:url" content="${escapeHtml(pageUrl)}" />`, `<meta name="twitter:title" content="${escapeHtml(title)}" />`];
+  return out.replace('</head>', `    ${extra.join('\n    ')}\n  </head>`);
+}
+
+const metaCache = new Map(); // key → { at, ev }
+const META_TTL_MS = 5 * 60_000;
+
+async function eventForPreview(key, apiBase = PUBLIC_API) {
+  if (!apiBase) return null;
+  const hit = metaCache.get(key);
+  if (hit && Date.now() - hit.at < META_TTL_MS) return hit.ev;
+  let ev = null;
+  try {
+    const r = await fetch(`${apiBase}/api/events/${encodeURIComponent(key)}`, { signal: AbortSignal.timeout(1200) });
+    if (r.ok) {
+      const j = await r.json();
+      if (j && typeof j.name === 'string') ev = { name: j.name, description: j.description, cover_url: j.cover_url, event_type: j.event_type };
+    }
+  } catch {
+    // slow or down: the plain page
+  }
+  if (metaCache.size > 500) metaCache.clear();
+  metaCache.set(key, { at: Date.now(), ev });
+  return ev;
+}
+
+async function sendEventPage(req, res, index, key, urlPath) {
+  const ev = await eventForPreview(key);
+  if (!ev) return send(req, res, 200, index, '/index.html');
+  const host = CANONICAL_HOST || 'christlinksocial.com';
+  const html = withEventMeta(fs.readFileSync(index, 'utf8'), ev, `https://${host}${urlPath}`);
+  return send(req, res, 200, index, '/index.html', Buffer.from(html));
 }
 
 function json(res, status, value, extra = {}) {
@@ -240,6 +315,8 @@ export function handler(req, res) {
   if (p.startsWith('/_expo/') || p.startsWith('/assets/')) return json(res, 404, { error: 'Not found' });
   const index = path.join(ROOT, 'index.html');
   if (!fs.existsSync(index)) return json(res, 503, { error: 'Web build missing' });
+  const key = eventKeyFor(p);
+  if (key) return void sendEventPage(req, res, index, key, p).catch(() => send(req, res, 200, index, '/index.html'));
   return send(req, res, 200, index, '/index.html');
 }
 

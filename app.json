@@ -99,6 +99,11 @@
             },
             {
               "scheme": "https",
+              "host": "christlinksocial.com",
+              "pathPrefix": "/e/"
+            },
+            {
+              "scheme": "https",
               "host": "www.christlinksocial.com",
               "pathPrefix": "/event"
             },
@@ -106,6 +111,11 @@
               "scheme": "https",
               "host": "www.christlinksocial.com",
               "pathPrefix": "/church"
+            },
+            {
+              "scheme": "https",
+              "host": "www.christlinksocial.com",
+              "pathPrefix": "/e/"
             }
           ],
           "category": [
