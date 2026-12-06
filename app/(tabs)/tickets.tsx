@@ -118,6 +118,8 @@ export default function TicketsScreen() {
 
   const open = (item: WalletItem) => {
     if (item.kind === 'ticket') router.push(`/ticket/${item.id}`);
+    // RSVP passes share the ticket screen; servers without RSVP codes yet fall back to the event page
+    else if (item.code) router.push(`/ticket/${item.id}?rsvp=1`);
     else router.push(`/event/${item.eventId}`);
   };
 

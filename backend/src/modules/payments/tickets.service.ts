@@ -1,5 +1,6 @@
 import { BadRequestException, ForbiddenException, Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import Stripe from 'stripe';
+import { Prisma } from '../../../prisma/generated/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { STRIPE } from './stripe.provider';
@@ -56,13 +57,21 @@ export class TicketsService {
 
   // ── Check-in ──────────────────────────────────────────────
   async verify(userId: string, body: Record<string, any>) {
-    const { ticketId, code, eventId } = body ?? {};
-    if (!ticketId && !code) throw new JsonError(400, { valid: false, error: 'Ticket ID or code required.' });
+    const { ticketId, rsvpId, code, eventId } = body ?? {};
+    if (!ticketId && !rsvpId && !code) throw new JsonError(400, { valid: false, error: 'Ticket ID or code required.' });
     const notHost = () => new JsonError(403, { valid: false, error: 'Only the event host can verify tickets.' });
     try {
       if (eventId) {
         const ev = isUuid(eventId) ? await this.prisma.events.findUnique({ where: { id: eventId }, select: { host_id: true } }) : null;
         if (!ev || ev.host_id !== userId) throw notHost();
+      }
+
+      // RSVP pass QR: {"rsvpId","eventId","code","status"}
+      if (rsvpId) {
+        const res = isUuid(rsvpId) ? await this.checkInRsvp(userId, { id: rsvpId, ...(isUuid(eventId) ? { event_id: eventId } : {}) }) : null;
+        if (!res) return { valid: false, error: 'RSVP not found or cancelled for this event.' };
+        if (res === 'not_host') throw notHost();
+        return res;
       }
 
       // By the ticket's own code first (needs the event)
@@ -79,6 +88,10 @@ export class TicketsService {
           }
           return { valid: true, message: this.checkedInMessage(byCode.quantity), ticket: { ...ticket, ticket_type_name: byCode.ticket_types?.name } };
         }
+        // Then an RSVP pass code typed in at the door
+        const rsvp = await this.checkInRsvp(userId, { event_id: eventId, code: { equals: code.trim(), mode: 'insensitive' } });
+        if (rsvp === 'not_host') throw notHost();
+        if (rsvp) return rsvp;
       }
 
       // By ticket id (QR) or the PaymentIntent suffix
@@ -114,6 +127,39 @@ export class TicketsService {
     }
   }
 
+  /** Checks in a confirmed RSVP (free events). null = no such RSVP; 'not_host' = caller doesn't host its event. */
+  private async checkInRsvp(userId: string, where: Prisma.rsvpsWhereInput) {
+    const rsvp = await this.prisma.rsvps.findFirst({
+      where: { ...where, status: 'confirmed' },
+      include: { events: { select: { name: true, start_date: true, host_id: true } }, profiles: { select: { full_name: true } } },
+    });
+    if (!rsvp) return null;
+    if (rsvp.events.host_id !== userId) return 'not_host' as const;
+    const ticket = {
+      id: rsvp.id,
+      kind: 'rsvp',
+      event_id: rsvp.event_id,
+      code: rsvp.code,
+      quantity: 1,
+      status: rsvp.status,
+      event_name: rsvp.events.name,
+      event_start_date: rsvp.events.start_date,
+      ticket_type_name: 'RSVP',
+      profiles: { full_name: rsvp.profiles?.full_name ?? null },
+    };
+    // Only the first scan wins; a second door scanner sees "already checked in"
+    const { count } = await this.prisma.rsvps.updateMany({
+      where: { id: rsvp.id, checked_in_at: null },
+      data: { checked_in_at: new Date(), checked_in_by: userId },
+    });
+    if (!count) {
+      const at = (await this.prisma.rsvps.findUnique({ where: { id: rsvp.id }, select: { checked_in_at: true } }))?.checked_in_at ?? new Date();
+      const msg = `Already checked in at ${at.toLocaleTimeString()}`;
+      return { valid: false, already_checked_in: true, error: msg, message: msg, ticket };
+    }
+    return { valid: true, message: 'RSVP checked in.', ticket };
+  }
+
   private checkedInMessage(qty: number) {
     return `${qty} ticket${qty !== 1 ? 's' : ''} checked in successfully.`;
   }
@@ -140,11 +186,14 @@ export class TicketsService {
   async attendance(userId: string, eventId: string) {
     const ev = isUuid(eventId) ? await this.prisma.events.findUnique({ where: { id: eventId }, select: { host_id: true, max_capacity: true } }) : null;
     if (!ev || ev.host_id !== userId) throw new ForbiddenException('Not your event.');
-    const [total, checkedIn] = await Promise.all([
+    const [tickets, ticketCheckins, rsvps, rsvpCheckins] = await Promise.all([
       this.prisma.tickets.count({ where: { event_id: eventId, status: 'confirmed' } }),
       this.prisma.ticket_checkins.count({ where: { event_id: eventId } }),
+      this.prisma.rsvps.count({ where: { event_id: eventId, status: 'confirmed' } }),
+      this.prisma.rsvps.count({ where: { event_id: eventId, status: 'confirmed', checked_in_at: { not: null } } }),
     ]);
-    return { total, checked_in: checkedIn, capacity: ev.max_capacity };
+    // RSVP passes count as guests too (free events have no tickets)
+    return { total: tickets + rsvps, checked_in: ticketCheckins + rsvpCheckins, capacity: ev.max_capacity };
   }
 
   // ── Refunds ───────────────────────────────────────────────

@@ -111,6 +111,8 @@ const cases: Case[] = [
   ['getFollowersOf', () => api.getFollowersOf('u1'), 'GET', '/api/followers/u1'],
   ['getFollowingOf', () => api.getFollowingOf('u1'), 'GET', '/api/following/u1'],
   ['getGoogleWalletLink', () => api.getGoogleWalletLink('t1', T), 'GET', '/api/tickets/t1/google-wallet-link'],
+  ['getRsvpWalletLink', () => api.getRsvpWalletLink('r1', T), 'GET', '/api/rsvps/r1/wallet-link'],
+  ['getRsvpGoogleWalletLink', () => api.getRsvpGoogleWalletLink('r1', T), 'GET', '/api/rsvps/r1/google-wallet-link'],
   // Auth (email one-time code)
   ['requestSignInCode', () => api.requestSignInCode('a@b.co'), 'POST', '/api/auth/signin', { email: 'a@b.co' }],
   ['requestSignInCode+name', () => api.requestSignInCode('a@b.co', 'Ann'), 'POST', '/api/auth/signup', { email: 'a@b.co', fullName: 'Ann' }],

@@ -94,6 +94,29 @@ export class TicketsController {
     this.wallet.checkLink(ticketId, exp, sig);
     sendPass(res, await this.wallet.build(ticketId, null));
   }
+
+  // RSVP passes (free events): same wallet passes, QR {"rsvpId","code","eventId"}
+  @Get('rsvps/:rsvpId/wallet-link')
+  rsvpWalletLink(@CurrentUser('id') userId: string, @Param('rsvpId') rsvpId: string, @Req() req: Request) {
+    return this.wallet.link(rsvpId, userId, `${req.protocol}://${req.get('host')}`, 'rsvp');
+  }
+
+  @Get('rsvps/:rsvpId/google-wallet-link')
+  rsvpGoogleWalletLink(@CurrentUser('id') userId: string, @Param('rsvpId') rsvpId: string) {
+    return this.wallet.googleLink(rsvpId, userId, fetch, 'rsvp');
+  }
+
+  @Public()
+  @Get('rsvps/:rsvpId/wallet.pkpass')
+  async signedRsvpWalletPass(
+    @Param('rsvpId') rsvpId: string,
+    @Query('exp') exp: string,
+    @Query('sig') sig: string,
+    @Res() res: Response,
+  ) {
+    this.wallet.checkLink(rsvpId, exp, sig, 'rsvp');
+    sendPass(res, await this.wallet.build(rsvpId, null, 'rsvp'));
+  }
 }
 
 function sendPass(res: Response, pass: { buffer: Buffer; shortCode: string }) {

@@ -145,7 +145,7 @@ describe('Events, RSVP and forum (e2e)', () => {
     expect(n).toMatchObject({ title: 'User friend is going to Worship Night', data: { eventId, friendId: users.friend.id } });
     expect(await prisma.notifications.count({ where: { user_id: users.stranger.id, type: 'friend_rsvp' } })).toBe(0);
 
-    await http.get(`/api/rsvp/${eventId}`).set(as('friend')).expect(200, { rsvp: { id: r.body.rsvp.id, status: 'confirmed' } });
+    await http.get(`/api/rsvp/${eventId}`).set(as('friend')).expect(200, { rsvp: { id: r.body.rsvp.id, status: 'confirmed', code: r.body.rsvp.code, checked_in_at: null } });
     await http.get(`/api/rsvp/${eventId}`).set(as('stranger')).expect(200, { rsvp: null });
     await http.post('/api/rsvp').set(as('stranger')).send({ eventId }).expect(200);
     await http.post('/api/rsvp').set(as('host')).send({ eventId }).expect(400, { error: 'Event is at full capacity.' });

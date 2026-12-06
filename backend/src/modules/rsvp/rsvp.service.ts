@@ -18,7 +18,7 @@ export class RsvpService {
     const rsvp = isUuid(eventId)
       ? await this.prisma.rsvps.findUnique({
           where: { event_id_user_id: { event_id: eventId, user_id: userId } },
-          select: { id: true, status: true },
+          select: { id: true, status: true, code: true, checked_in_at: true },
         })
       : null;
     return { rsvp };
@@ -32,7 +32,7 @@ export class RsvpService {
     if (!rows.length) return { rsvps: [] };
     const events = await this.prisma.events.findMany({
       where: { id: { in: [...new Set(rows.map((r) => r.event_id))] } },
-      select: { id: true, name: true, start_date: true, city: true, cover_url: true },
+      select: { id: true, name: true, start_date: true, end_date: true, city: true, venue_name: true, cover_url: true },
     });
     const byId = new Map(events.map((e) => [e.id, e]));
     return {
@@ -42,7 +42,9 @@ export class RsvpService {
           ...r,
           event_name: ev?.name,
           event_start_date: ev?.start_date,
+          event_end_date: ev?.end_date,
           event_city: ev?.city,
+          event_venue_name: ev?.venue_name,
           event_cover_url: ev?.cover_url,
           type: 'rsvp',
         };

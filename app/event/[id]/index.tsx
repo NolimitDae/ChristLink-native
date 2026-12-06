@@ -286,8 +286,9 @@ export default function EventDetailScreen() {
     if (!tk || !event || rsvpBusy) return;
     setRsvpBusy(true);
     try {
-      await rsvpToEvent(event.id, tk);
+      const res = await rsvpToEvent(event.id, tk);
       attendance.setRsvp(true);
+      attendance.setPassId(res.rsvp?.code ? res.rsvp.id : null);
       setEvent(e => (e ? { ...e, going_count: e.going_count + 1 } : e));
       celebrate('You’re going!');
       loadPeople();
@@ -314,6 +315,7 @@ export default function EventDetailScreen() {
         try {
           await cancelRsvp(event.id, tk);
           attendance.setRsvp(false);
+          attendance.setPassId(null);
           setEvent(e => (e ? { ...e, going_count: Math.max(0, e.going_count - 1) } : e));
           await clearEventReminders(event.id);
           haptic.light();
@@ -488,10 +490,20 @@ export default function EventDetailScreen() {
     if (ended) return <Button title="Event ended" variant="secondary" disabled />;
     if (!event.is_paid) {
       if (attendance.rsvp) {
+        const passId = attendance.passId;
         return (
           <>
             {invite}
-            <Button title="Going" icon="checkmark-circle" variant="secondary" onPress={confirmCancel} loading={rsvpBusy} accessibilityHint="Opens a prompt to cancel your RSVP" />
+            <Button
+              title="Going"
+              icon="checkmark-circle"
+              variant="secondary"
+              size={passId ? 'md' : undefined}
+              onPress={confirmCancel}
+              loading={rsvpBusy}
+              accessibilityHint="Opens a prompt to cancel your RSVP"
+            />
+            {passId ? <Button title="Pass" icon="qr-code-outline" size="md" onPress={() => router.push(`/ticket/${passId}?rsvp=1`)} accessibilityHint="Opens your RSVP QR code for check-in" /> : null}
           </>
         );
       }

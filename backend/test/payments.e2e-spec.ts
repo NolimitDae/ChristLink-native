@@ -193,6 +193,25 @@ describe('Payments, tickets, refunds, check-in, wallet (e2e)', () => {
     await http.get(`/api/events/${eventId}/attendance`).set(as('stranger')).expect(403, { error: 'Not your event.' });
   });
 
+  it('RSVP passes check in once by QR or typed code, host only, and count toward attendance', async () => {
+    const rsvp = await prisma.rsvps.create({ data: { event_id: eventId, user_id: users.stranger.id } });
+    expect(rsvp.code).toMatch(/^[0-9A-F]{8}$/);
+    await http.post('/api/tickets/verify').set(as('stranger')).send({ rsvpId: rsvp.id, eventId }).expect(403, { valid: false, error: 'Only the event host can verify tickets.' });
+    await http.post('/api/tickets/verify').set(as('stranger')).send({ rsvpId: rsvp.id }).expect(403);
+    const ok = await http.post('/api/tickets/verify').set(as('host')).send({ rsvpId: rsvp.id, eventId, code: rsvp.code, status: 'confirmed' }).expect(200);
+    expect(ok.body).toMatchObject({ valid: true, message: 'RSVP checked in.', ticket: { id: rsvp.id, kind: 'rsvp', event_name: 'Worship Night', ticket_type_name: 'RSVP' } });
+    const again = await http.post('/api/tickets/verify').set(as('host')).send({ code: rsvp.code.toLowerCase(), eventId }).expect(200);
+    expect(again.body).toMatchObject({ valid: false, already_checked_in: true, error: expect.stringMatching(/^Already checked in at/) });
+    await http.get(`/api/events/${eventId}/attendance`).set(as('host')).expect(200, { total: 3, checked_in: 3, capacity: 100 });
+    const mine = await http.get('/api/my-rsvps').set(as('stranger')).expect(200);
+    expect(mine.body.rsvps[0]).toMatchObject({ id: rsvp.id, code: rsvp.code, checked_in_at: expect.any(String) });
+
+    // Cancelled RSVPs don't check in
+    await prisma.rsvps.update({ where: { id: rsvp.id }, data: { status: 'cancelled', checked_in_at: null } });
+    await http.post('/api/tickets/verify').set(as('host')).send({ rsvpId: rsvp.id, eventId }).expect(200, { valid: false, error: 'RSVP not found or cancelled for this event.' });
+    await prisma.rsvps.delete({ where: { id: rsvp.id } });
+  });
+
   it('refund request → host list → approve refunds through Stripe and notifies', async () => {
     const t = await prisma.tickets.findUnique({ where: { stripe_payment_intent: pi1 } });
     await http.post(`/api/tickets/${t.id}/request-refund`).set(as('stranger')).send({}).expect(404, { error: 'Ticket not found.' });
@@ -522,6 +541,30 @@ describe('Payments, tickets, refunds, check-in, wallet (e2e)', () => {
         expect(Object.keys(zip.files).sort()).toEqual(['icon.png', 'icon@2x.png', 'logo.png', 'logo@2x.png', 'manifest.json', 'pass.json', 'signature']);
         const pass = JSON.parse(await zip.file('pass.json').async('string'));
         expect(pass).toMatchObject({ serialNumber: ticketId, description: 'Worship Night', eventTicket: { primaryFields: [{ value: 'Worship Night' }] } });
+
+        // RSVP passes: owner only, own signed path (a ticket's signature doesn't open it), QR the scanner reads as an RSVP
+        const rsvp = await prisma.rsvps.create({ data: { event_id: eventId, user_id: users.buyer.id } });
+        try {
+          await http.get(`/api/rsvps/${rsvp.id}/wallet-link`).set(as('stranger')).expect(404, { error: 'RSVP not found or cancelled.' });
+          const link = new URL((await http.get(`/api/rsvps/${rsvp.id}/wallet-link`).set(as('buyer')).expect(200)).body.url);
+          expect(link.pathname).toBe(`/api/rsvps/${rsvp.id}/wallet.pkpass`);
+          const { walletSignature } = await import('../src/modules/payments/wallet.service');
+          const exp = link.searchParams.get('exp');
+          await http.get(`${link.pathname}?exp=${exp}&sig=${walletSignature(rsvp.id, Number(exp))}`).expect(403);
+          const rres = await http.get(`${link.pathname}${link.search}`).buffer(true).parse((r, cb) => {
+            const chunks: Buffer[] = [];
+            r.on('data', (c: Buffer) => chunks.push(c));
+            r.on('end', () => cb(null, Buffer.concat(chunks)));
+          }).expect(200);
+          const rpass = JSON.parse(await (await JSZip.loadAsync(rres.body)).file('pass.json').async('string'));
+          expect(rpass).toMatchObject({ serialNumber: rsvp.id, barcode: { altText: rsvp.code } });
+          expect(JSON.parse(rpass.barcode.message)).toEqual({ rsvpId: rsvp.id, code: rsvp.code, eventId });
+          expect(rpass.eventTicket.backFields.map((f: { key: string }) => f.key)).not.toContain('email');
+          await prisma.rsvps.update({ where: { id: rsvp.id }, data: { status: 'cancelled' } });
+          await http.get(`${link.pathname}${link.search}`).expect(404);
+        } finally {
+          await prisma.rsvps.delete({ where: { id: rsvp.id } });
+        }
       } finally {
         delete process.env.APPLE_PASS_P12_BASE64;
         delete process.env.APPLE_PASS_PASSWORD;
