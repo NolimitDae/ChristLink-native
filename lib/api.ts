@@ -455,6 +455,16 @@ export function getWalletLink(ticketId: string, accessToken: string): Promise<{ 
   return apiFetch(`/api/tickets/${ticketId}/wallet-link`, {}, accessToken);
 }
 
+/** Apple Wallet link for an RSVP pass (free events); QR {"rsvpId","code","eventId"}. */
+export function getRsvpWalletLink(rsvpId: string, accessToken: string): Promise<{ url: string }> {
+  return apiFetch(`/api/rsvps/${rsvpId}/wallet-link`, {}, accessToken);
+}
+
+/** Google Wallet save link for an RSVP pass. */
+export function getRsvpGoogleWalletLink(rsvpId: string, accessToken: string): Promise<{ url: string }> {
+  return apiFetch(`/api/rsvps/${rsvpId}/google-wallet-link`, {}, accessToken);
+}
+
 /** "Add to Google Wallet" save link (pay.google.com). 503 until the server has Google Wallet keys. */
 export function getGoogleWalletLink(ticketId: string, accessToken: string): Promise<{ url: string }> {
   return apiFetch(`/api/tickets/${ticketId}/google-wallet-link`, {}, accessToken);

@@ -60,6 +60,26 @@ function signManifest(manifestJson: string, p12Base64: string, p12Password: stri
   return Buffer.from(forge.asn1.toDer(p7.toAsn1()).getBytes(), 'binary');
 }
 
+export type PassKind = 'ticket' | 'rsvp';
+
+/** What a wallet pass shows, from a ticket or an RSVP (free events). */
+interface PassData {
+  id: string;
+  eventId: string;
+  shortCode: string;
+  /** QR text: the same payload the in-app pass shows, so the door scanner treats both alike. */
+  qr: string;
+  typeName: string;
+  quantity: number;
+  email: string;
+  events: { name: string; start_date: Date | null; end_date: Date | null; venue_name: string | null; city: string | null; state: string | null } | null;
+}
+
+const EVENT_FIELDS = { name: true, start_date: true, end_date: true, venue_name: true, city: true, state: true } as const;
+/** Signed-link subject: tickets keep their old form so links already issued stay valid. */
+const linkKey = (kind: PassKind, id: string) => (kind === 'rsvp' ? `rsvp:${id}` : id);
+const notFound = (kind: PassKind) => new NotFoundException(kind === 'rsvp' ? 'RSVP not found or cancelled.' : 'Ticket not found or not confirmed.');
+
 /** Apple Wallet .pkpass, same pass.json, files and signature as server.js. */
 @Injectable()
 export class WalletService {
@@ -67,32 +87,59 @@ export class WalletService {
 
   constructor(private readonly prisma: PrismaService) {}
 
-  private findTicket(ticketId: string, userId: string | null) {
-    if (!isUuid(ticketId)) return null;
-    return this.prisma.tickets.findFirst({
-      where: { id: ticketId, status: 'confirmed', ...(userId ? { user_id: userId } : {}) },
-      include: {
-        events: { select: { name: true, start_date: true, end_date: true, venue_name: true, city: true, state: true, cover_url: true } },
-        ticket_types: { select: { name: true } },
-      },
+  private async findPass(kind: PassKind, id: string, userId: string | null): Promise<PassData | null> {
+    if (!isUuid(id)) return null;
+    const owner = userId ? { user_id: userId } : {};
+    if (kind === 'rsvp') {
+      const r = await this.prisma.rsvps.findFirst({ where: { id, status: 'confirmed', ...owner }, include: { events: { select: EVENT_FIELDS } } });
+      if (!r) return null;
+      return {
+        id: r.id,
+        eventId: r.event_id,
+        shortCode: r.code,
+        qr: JSON.stringify({ rsvpId: r.id, code: r.code, eventId: r.event_id }),
+        typeName: 'RSVP',
+        quantity: 1,
+        email: '',
+        events: r.events,
+      };
+    }
+    const t = await this.prisma.tickets.findFirst({
+      where: { id, status: 'confirmed', ...owner },
+      include: { events: { select: EVENT_FIELDS }, ticket_types: { select: { name: true } } },
     });
+    if (!t) return null;
+    const shortCode = piShortCode(t);
+    return {
+      id: t.id,
+      eventId: t.event_id,
+      shortCode,
+      qr: JSON.stringify({ ticketId: t.id, code: shortCode, eventId: t.event_id }),
+      typeName: t.ticket_types?.name || 'General Admission',
+      quantity: t.quantity || 1,
+      email: t.buyer_email || '',
+      events: t.events,
+    };
   }
 
   /** Signed 10-minute link for Safari / Wallet, which can't send an Authorization header. Owner only. */
-  async link(ticketId: string, userId: string, baseUrl: string) {
-    if (!(await this.findTicket(ticketId, userId))) throw new NotFoundException('Ticket not found or not confirmed.');
+  async link(ticketId: string, userId: string, baseUrl: string, kind: PassKind = 'ticket') {
+    if (!(await this.findPass(kind, ticketId, userId))) throw notFound(kind);
     const exp = Math.floor(Date.now() / 1000) + LINK_TTL_SECONDS;
-    return { url: `${baseUrl}/api/tickets/${ticketId}/wallet.pkpass?exp=${exp}&sig=${walletSignature(ticketId, exp)}` };
+    const path = kind === 'rsvp' ? 'rsvps' : 'tickets';
+    return { url: `${baseUrl}/api/${path}/${ticketId}/wallet.pkpass?exp=${exp}&sig=${walletSignature(linkKey(kind, ticketId), exp)}` };
   }
 
   /** "Add to Google Wallet": creates the event class + ticket object, then returns the save link. Owner only. */
-  async googleLink(ticketId: string, userId: string, fetchFn: typeof fetch = fetch) {
+  async googleLink(ticketId: string, userId: string, fetchFn: typeof fetch = fetch, kind: PassKind = 'ticket') {
     const issuerId = appConfig().google_wallet.issuer_id;
     const sa = parseServiceAccount(appConfig().google_wallet.key_json_base64);
     if (!issuerId || !sa) throw new JsonError(503, { error: 'Google Wallet not configured on this server.' });
-    const ticket = await this.findTicket(ticketId, userId);
-    if (!ticket) throw new NotFoundException('Ticket not found or not confirmed.');
+    const ticket = await this.findPass(kind, ticketId, userId);
+    if (!ticket) throw notFound(kind);
     const ev = ticket.events;
+    // RSVP objects get their own id space so they never collide with a ticket's
+    const objectKey = kind === 'rsvp' ? `rsvp-${ticket.id}` : ticket.id;
     const holder = await this.prisma.profiles.findUnique({ where: { id: userId }, select: { full_name: true } });
     const place = [ev?.city, ev?.state].filter(Boolean).join(', ');
     try {
@@ -100,17 +147,18 @@ export class WalletService {
         sa,
         issuerId,
         {
-          ticketId: ticket.id,
-          eventId: ticket.event_id,
-          shortCode: piShortCode(ticket),
+          ticketId: objectKey,
+          eventId: ticket.eventId,
+          shortCode: ticket.shortCode,
           eventName: ev?.name || 'Christ Link Event',
           venue: ev?.venue_name || place || 'See event details',
           address: place || null,
           start: ev?.start_date ?? null,
           end: ev?.end_date ?? null,
-          ticketType: ticket.ticket_types?.name || 'General Admission',
-          quantity: ticket.quantity || 1,
+          ticketType: ticket.typeName,
+          quantity: ticket.quantity,
           holder: holder?.full_name || null,
+          barcodeValue: ticket.qr,
         },
         fetchFn,
       );
@@ -118,17 +166,17 @@ export class WalletService {
       this.logger.error(`Google Wallet error: ${(e as Error).message}`);
       throw new JsonError(502, { error: 'Google Wallet is unavailable right now. Please try again.' });
     }
-    return { url: saveUrl(sa, issuerId, ticket.id) };
+    return { url: saveUrl(sa, issuerId, objectKey) };
   }
 
-  checkLink(ticketId: string, exp: unknown, sig: unknown) {
-    if (!walletSignatureValid(ticketId, exp, sig)) throw new ForbiddenException('This wallet link has expired. Please try again.');
+  checkLink(ticketId: string, exp: unknown, sig: unknown, kind: PassKind = 'ticket') {
+    if (!walletSignatureValid(linkKey(kind, ticketId), exp, sig)) throw new ForbiddenException('This wallet link has expired. Please try again.');
   }
 
   /** userId null = already authorized by a signed link. */
-  async build(ticketId: string, userId: string | null): Promise<{ buffer: Buffer; shortCode: string }> {
-    const ticket = await this.findTicket(ticketId, userId);
-    if (!ticket) throw new NotFoundException('Ticket not found or not confirmed.');
+  async build(ticketId: string, userId: string | null, kind: PassKind = 'ticket'): Promise<{ buffer: Buffer; shortCode: string }> {
+    const ticket = await this.findPass(kind, ticketId, userId);
+    if (!ticket) throw notFound(kind);
 
     const p12Base64 = appConfig().apple_wallet.p12_base64;
     // server.js read APPLE_PASS_P12_PASSWORD; .env.example / BACKEND.md say APPLE_PASS_PASSWORD. Accept both.
@@ -139,13 +187,14 @@ export class WalletService {
 
     try {
       const ev = ticket.events ?? ({} as NonNullable<typeof ticket.events>);
-      const shortCode = piShortCode(ticket);
+      const shortCode = ticket.shortCode;
+      const isRsvp = kind === 'rsvp';
       const eventName = ev.name || 'Christ Link Event';
       const venueName = ev.venue_name || (ev.city ? `${ev.city}${ev.state ? ', ' + ev.state : ''}` : 'See event details');
       const startDate = ev.start_date ? new Date(ev.start_date) : new Date();
       const fmtDate = startDate.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
       const barcode = {
-        message: JSON.stringify({ ticketId: ticket.id, code: shortCode, eventId: ticket.event_id }),
+        message: ticket.qr,
         format: 'PKBarcodeFormatQR',
         messageEncoding: 'iso-8859-1',
         altText: shortCode,
@@ -168,17 +217,21 @@ export class WalletService {
           primaryFields: [{ key: 'event', label: 'EVENT', value: eventName }],
           secondaryFields: [
             { key: 'date', label: 'DATE', value: fmtDate },
-            { key: 'qty', label: 'TICKETS', value: String(ticket.quantity || 1) },
+            isRsvp ? { key: 'qty', label: 'ADMISSION', value: 'RSVP · Free' } : { key: 'qty', label: 'TICKETS', value: String(ticket.quantity) },
           ],
           auxiliaryFields: [
             { key: 'venue', label: 'LOCATION', value: venueName },
-            { key: 'type', label: 'TYPE', value: ticket.ticket_types?.name || 'General Admission' },
+            { key: 'type', label: 'TYPE', value: ticket.typeName },
           ],
           backFields: [
-            { key: 'ticketid', label: 'Ticket ID', value: ticket.id },
+            { key: 'ticketid', label: isRsvp ? 'RSVP ID' : 'Ticket ID', value: ticket.id },
             { key: 'code', label: 'Confirmation', value: shortCode },
-            { key: 'email', label: 'Registered To', value: ticket.buyer_email || '' },
-            { key: 'terms', label: 'Terms', value: 'This ticket is non-transferable. Present QR code at entry. Issued by Christ Link.' },
+            ...(isRsvp ? [] : [{ key: 'email', label: 'Registered To', value: ticket.email }]),
+            {
+              key: 'terms',
+              label: 'Terms',
+              value: `This ${isRsvp ? 'RSVP' : 'ticket'} is non-transferable. Present QR code at entry. Issued by Christ Link.`,
+            },
           ],
         },
       };

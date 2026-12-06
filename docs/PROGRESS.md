@@ -1143,6 +1143,8 @@ skeletons for seconds, and "Draft — pending legal review" on the terms.
   QR (`/ticket/<rsvpId>?rsvp=1`, same screen as tickets, no price/wallet/refund); the event page shows "Pass" next to
   "Going". QR payload `{"rsvpId","eventId","code","status"}` (ticket payload unchanged). The scanner and
   `POST /api/tickets/verify` check in RSVPs by QR or typed code, host only, once; attendance counts RSVPs.
-- Not finished: Apple/Google Wallet passes for RSVPs.
+- Wallet: RSVP passes can be added to Apple Wallet / Google Wallet (`/api/rsvps/:id/wallet-link`,
+  `google-wallet-link`, signed `wallet.pkpass`); the button shows only when the server has the wallet keys
+  (APPLE_PASS_* / GOOGLE_WALLET_*), same as tickets.
 - Test: RSVP to a free event from one account → Tickets → open the pass; as host, scan it (Valid RSVP), scan again
   (Already checked in), type the code; the check-in counter goes up.

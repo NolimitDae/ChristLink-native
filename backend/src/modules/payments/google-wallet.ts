@@ -18,6 +18,8 @@ export interface GoogleWalletTicket {
   ticketType: string;
   quantity: number;
   holder: string | null;
+  /** QR text when it isn't a ticket's (RSVP passes use {"rsvpId","code","eventId"}). */
+  barcodeValue?: string;
 }
 
 const WALLET_API = 'https://walletobjects.googleapis.com/walletobjects/v1';
@@ -70,7 +72,11 @@ export function eventTicketObject(issuerId: string, t: GoogleWalletTicket) {
     classId: classId(issuerId, t.eventId),
     state: 'ACTIVE',
     // Same QR message as the Apple pass, so the door scanner treats both alike
-    barcode: { type: 'QR_CODE', value: JSON.stringify({ ticketId: t.ticketId, code: t.shortCode, eventId: t.eventId }), alternateText: t.shortCode },
+    barcode: {
+      type: 'QR_CODE',
+      value: t.barcodeValue ?? JSON.stringify({ ticketId: t.ticketId, code: t.shortCode, eventId: t.eventId }),
+      alternateText: t.shortCode,
+    },
     ticketType: text(`${t.ticketType}${t.quantity > 1 ? ` × ${t.quantity}` : ''}`),
     ...(t.holder ? { ticketHolderName: t.holder } : {}),
     ticketNumber: t.shortCode,

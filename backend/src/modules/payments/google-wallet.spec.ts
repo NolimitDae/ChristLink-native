@@ -34,6 +34,14 @@ describe('Google Wallet', () => {
     expect(obj.ticketType.defaultValue.value).toBe('General admission × 2');
   });
 
+  it('RSVP passes carry their own QR and object id', () => {
+    const value = JSON.stringify({ rsvpId: 'r1', code: '9F3A1C2B', eventId: ticket.eventId });
+    const obj = eventTicketObject('3388', { ...ticket, ticketId: 'rsvp-r1', ticketType: 'RSVP', quantity: 1, barcodeValue: value });
+    expect(obj.id).toBe('3388.ticket-rsvp-r1');
+    expect(obj.barcode.value).toBe(value);
+    expect(obj.ticketType.defaultValue.value).toBe('RSVP');
+  });
+
   it('inserts class and object, updating when they already exist', async () => {
     const calls: string[] = [];
     const fetchFn = jest.fn(async (url: string, init?: RequestInit) => {

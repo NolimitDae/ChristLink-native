@@ -9,7 +9,16 @@ import QRCode from 'react-native-qrcode-svg';
 import { makeStyles, useTheme } from '../../contexts/ThemeContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { useToast } from '../../contexts/ToastContext';
-import { ApiError, getGoogleWalletLink, getMyRsvps, getMyTickets, getWalletLink, requestRefund } from '../../lib/api';
+import {
+  ApiError,
+  getGoogleWalletLink,
+  getMyRsvps,
+  getMyTickets,
+  getRsvpGoogleWalletLink,
+  getRsvpWalletLink,
+  getWalletLink,
+  requestRefund,
+} from '../../lib/api';
 import { storage } from '../../lib/storage';
 import { logger } from '../../lib/logger';
 import { buildRsvpQr, buildTicketQr, ticketShortCode } from '../../lib/qr';
@@ -154,7 +163,14 @@ export default function TicketScreen() {
     setWalletBusy(true);
     try {
       // Signed short-lived URL: Safari hands the .pkpass to Wallet without needing our bearer token.
-      const { url } = await (Platform.OS === 'ios' ? getWalletLink(ticket.id, token) : getGoogleWalletLink(ticket.id, token));
+      const ios = Platform.OS === 'ios';
+      const { url } = await (isRsvp
+        ? ios
+          ? getRsvpWalletLink(ticket.id, token)
+          : getRsvpGoogleWalletLink(ticket.id, token)
+        : ios
+          ? getWalletLink(ticket.id, token)
+          : getGoogleWalletLink(ticket.id, token));
       await Linking.openURL(url);
     } catch (err) {
       const name = Platform.OS === 'ios' ? 'Apple Wallet' : 'Google Wallet';
@@ -342,7 +358,7 @@ export default function TicketScreen() {
             </View>
           ) : null}
           {/* Only when the server can make passes (APPLE_PASS_* / Google Wallet set): a button that fails gets apps rejected */}
-          {walletOn && !isRsvp && token && ticket.status === 'confirmed' ? (
+          {walletOn && token && ticket.status === 'confirmed' ? (
             <Button
               title={Platform.OS === 'ios' ? 'Add to Apple Wallet' : 'Add to Google Wallet'}
               icon="wallet-outline"
