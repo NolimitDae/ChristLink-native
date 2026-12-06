@@ -50,9 +50,11 @@ export function fromRsvp(r: RSVP): WalletItem {
     end: r.event_end_date,
     venue: r.event_venue_name || r.event_city,
     coverUrl: r.event_cover_url,
+    typeName: 'RSVP',
     qty: 1,
+    code: r.code,
     status: r.status,
-    checkedIn: false,
+    checkedIn: !!r.checked_in_at,
   };
 }
 

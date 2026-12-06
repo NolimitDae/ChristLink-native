@@ -173,6 +173,9 @@ export interface RSVP {
   user_id: string;
   status: 'confirmed' | 'cancelled' | 'pending';
   created_at: string;
+  /** Door code for the RSVP pass QR (older servers don't send it). */
+  code?: string;
+  checked_in_at?: string | null;
   event_name?: string;
   event_start_date?: string;
   event_end_date?: string;
@@ -341,7 +344,7 @@ export interface TicketVerifyResult {
   valid: boolean;
   message?: string;
   error?: string;
-  ticket?: Partial<Ticket>;
+  ticket?: Partial<Ticket> & { kind?: 'rsvp' };
 }
 
 export interface IdentityStatus {

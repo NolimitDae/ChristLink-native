@@ -1,6 +1,7 @@
 /**
  * QR payloads. Ticket payloads match the web app exactly so either scanner can check in either ticket:
- * {"ticketId","eventId","code","status"}. Volunteer passes use {"serve": "<code>"}.
+ * {"ticketId","eventId","code","status"}. RSVP passes (free events) use {"rsvpId","eventId","code","status"}.
+ * Volunteer passes use {"serve": "<code>"}.
  */
 export interface TicketQrPayload {
   ticketId: string;
@@ -9,8 +10,16 @@ export interface TicketQrPayload {
   status: string;
 }
 
+export interface RsvpQrPayload {
+  rsvpId: string;
+  eventId: string;
+  code: string;
+  status: string;
+}
+
 export type ScanPayload =
   | { kind: 'ticket'; data: TicketQrPayload }
+  | { kind: 'rsvp'; data: RsvpQrPayload }
   | { kind: 'serve'; code: string }
   | { kind: 'code'; code: string }
   | { kind: 'invalid' };
@@ -28,6 +37,15 @@ export function buildTicketQr(ticket: { id: string; event_id: string; code?: str
   });
 }
 
+export function buildRsvpQr(rsvp: { id: string; event_id: string; code?: string | null; status: string }): string {
+  return JSON.stringify({
+    rsvpId: rsvp.id,
+    eventId: rsvp.event_id,
+    code: rsvp.code || rsvp.id.replace(/-/g, '').slice(0, 8).toUpperCase(),
+    status: rsvp.status,
+  });
+}
+
 export function buildServeQr(code: string): string {
   return JSON.stringify({ serve: code });
 }
@@ -39,6 +57,17 @@ export function parseScan(raw: string): ScanPayload {
     try {
       const obj = JSON.parse(text) as Record<string, unknown>;
       if (typeof obj.serve === 'string' && obj.serve) return { kind: 'serve', code: obj.serve };
+      if (typeof obj.rsvpId === 'string' && typeof obj.eventId === 'string') {
+        return {
+          kind: 'rsvp',
+          data: {
+            rsvpId: obj.rsvpId,
+            eventId: obj.eventId,
+            code: typeof obj.code === 'string' ? obj.code : '',
+            status: typeof obj.status === 'string' ? obj.status : '',
+          },
+        };
+      }
       if (typeof obj.ticketId === 'string' && typeof obj.eventId === 'string') {
         return {
           kind: 'ticket',

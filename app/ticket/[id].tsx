@@ -9,10 +9,10 @@ import QRCode from 'react-native-qrcode-svg';
 import { makeStyles, useTheme } from '../../contexts/ThemeContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { useToast } from '../../contexts/ToastContext';
-import { ApiError, getGoogleWalletLink, getMyTickets, getWalletLink, requestRefund } from '../../lib/api';
+import { ApiError, getGoogleWalletLink, getMyRsvps, getMyTickets, getWalletLink, requestRefund } from '../../lib/api';
 import { storage } from '../../lib/storage';
 import { logger } from '../../lib/logger';
-import { buildTicketQr, ticketShortCode } from '../../lib/qr';
+import { buildRsvpQr, buildTicketQr, ticketShortCode } from '../../lib/qr';
 import { formatCents } from '../../lib/fees';
 import { formatDateLong, formatTimeRange } from '../../lib/format';
 import { haptic } from '../../lib/haptics';
@@ -20,7 +20,7 @@ import { addToCalendar } from '../../lib/calendar';
 import { openInMaps } from '../../lib/maps';
 import { eventShareUrl } from '../../lib/eventHelpers';
 import { shadow } from '../../lib/theme';
-import type { Ticket } from '../../lib/types';
+import type { RSVP, Ticket } from '../../lib/types';
 import { AppText, Badge, BottomSheet, Button, EmptyState, Field, IconButton, Skeleton, SkeletonGroup, TicketPerforation } from '../../components/ui';
 import { MONO_FONT } from '../../components/tickets/WalletTicketCard';
 import { useAppConfig, walletAvailable } from '../../lib/appConfig';
@@ -35,6 +35,29 @@ function statusBadge(ticket: Ticket): { label: string; tone: 'gold' | 'success' 
   if (ticket.status === 'cancelled') return { label: 'Cancelled', tone: 'danger' };
   if (ticket.status === 'confirmed') return { label: 'Confirmed', tone: 'gold' };
   return { label: ticket.status, tone: 'neutral' };
+}
+
+/** RSVP passes (free events) reuse this screen: same QR card, no price, wallet or refund. */
+function rsvpAsTicket(r: RSVP): Ticket {
+  return {
+    id: r.id,
+    event_id: r.event_id,
+    user_id: r.user_id,
+    quantity: 1,
+    unit_price_cents: 0,
+    total_charged_cents: 0,
+    status: r.status === 'confirmed' ? 'confirmed' : 'cancelled',
+    code: r.code,
+    checked_in: !!r.checked_in_at,
+    created_at: r.created_at,
+    event_name: r.event_name,
+    event_start_date: r.event_start_date,
+    event_end_date: r.event_end_date,
+    event_city: r.event_city,
+    event_venue_name: r.event_venue_name,
+    event_cover_url: r.event_cover_url,
+    ticket_type_name: 'RSVP',
+  };
 }
 
 function useFullBrightness() {
@@ -64,7 +87,9 @@ function useFullBrightness() {
 }
 
 export default function TicketScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, rsvp } = useLocalSearchParams<{ id: string; rsvp?: string }>();
+  const isRsvp = rsvp === '1';
+  const noun = isRsvp ? 'RSVP' : 'ticket';
   const t = useTheme();
   const s = useStyles();
   const router = useRouter();
@@ -85,7 +110,9 @@ export default function TicketScreen() {
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      const cached = (await storage.getCachedTickets()).find(x => x.id === id);
+      const cached = isRsvp
+        ? (await storage.getCachedRsvps()).filter(x => x.id === id).map(rsvpAsTicket)[0]
+        : (await storage.getCachedTickets()).find(x => x.id === id);
       if (cached && !cancelled) {
         setTicket(cached);
         setLoading(false);
@@ -95,9 +122,17 @@ export default function TicketScreen() {
         return;
       }
       try {
-        const { tickets } = await getMyTickets(token);
-        storage.setCachedTickets(tickets);
-        const fresh = tickets.find(x => x.id === id);
+        let fresh: Ticket | undefined;
+        if (isRsvp) {
+          const { rsvps } = await getMyRsvps(token);
+          storage.setCachedRsvps(rsvps);
+          const r = rsvps.find(x => x.id === id);
+          fresh = r ? rsvpAsTicket(r) : undefined;
+        } else {
+          const { tickets } = await getMyTickets(token);
+          storage.setCachedTickets(tickets);
+          fresh = tickets.find(x => x.id === id);
+        }
         if (!cancelled && fresh) setTicket(fresh);
       } catch (err) {
         logger.warn('Ticket refresh failed; using saved copy', { error: String(err) });
@@ -108,7 +143,7 @@ export default function TicketScreen() {
     return () => {
       cancelled = true;
     };
-  }, [id, token]);
+  }, [id, token, isRsvp]);
 
   const close = () => (router.canGoBack() ? router.back() : router.replace('/(tabs)/tickets'));
 
@@ -156,7 +191,7 @@ export default function TicketScreen() {
     <View style={[s.header, { paddingTop: insets.top + t.space.xs }]}>
       <IconButton icon="chevron-down" label="Close" onPress={close} />
       <AppText variant="headline" style={{ flex: 1 }} align="center">
-        Your ticket
+        {isRsvp ? 'Your RSVP' : 'Your ticket'}
       </AppText>
       <View style={{ width: 40 }} />
     </View>
@@ -166,7 +201,7 @@ export default function TicketScreen() {
     return (
       <View style={s.root}>
         {header}
-        <SkeletonGroup label="Loading ticket">
+        <SkeletonGroup label={`Loading ${noun}`}>
           <View style={{ padding: t.space.md, alignItems: 'center', gap: t.space.sm }}>
             <Skeleton width="70%" height={28} />
             <Skeleton width="50%" height={14} />
@@ -184,8 +219,14 @@ export default function TicketScreen() {
         {header}
         <EmptyState
           art="ticket"
-          title={token ? 'Ticket not found' : 'Sign in to see this ticket'}
-          body={token ? 'It may have been refunded, or it belongs to another account.' : 'Your tickets are saved to your account.'}
+          title={token ? (isRsvp ? 'RSVP not found' : 'Ticket not found') : `Sign in to see this ${noun}`}
+          body={
+            token
+              ? isRsvp
+                ? 'It may have been cancelled, or it belongs to another account.'
+                : 'It may have been refunded, or it belongs to another account.'
+              : 'Your tickets are saved to your account.'
+          }
           actionLabel={token ? 'Go to Tickets' : 'Sign in'}
           onAction={() => (token ? router.replace('/(tabs)/tickets') : router.push('/auth'))}
         />
@@ -211,7 +252,7 @@ export default function TicketScreen() {
         start: ticket.event_start_date,
         end: ticket.event_end_date,
         location: venue || null,
-        notes: `Ticket ${code} · ${typeName} × ${ticket.quantity}`,
+        notes: isRsvp ? `RSVP ${code}` : `Ticket ${code} · ${typeName} × ${ticket.quantity}`,
         url: eventShareUrl(ticket.event_id, ticket.event_name),
       });
       if (result === 'saved') {
@@ -250,10 +291,12 @@ export default function TicketScreen() {
               style={[s.qrFrame, { borderColor: t.c.goldHairline, opacity: usable ? 1 : 0.35 }]}
               accessible
               accessibilityRole="image"
-              accessibilityLabel={usable ? 'Ticket QR code. Show this at the door to check in.' : `Ticket QR code, ${badge.label.toLowerCase()}`}
+              accessibilityLabel={
+                usable ? `${isRsvp ? 'RSVP' : 'Ticket'} QR code. Show this at the door to check in.` : `${isRsvp ? 'RSVP' : 'Ticket'} QR code, ${badge.label.toLowerCase()}`
+              }
             >
               <View style={s.qrCard}>
-                <QRCode value={buildTicketQr(ticket)} size={QR_SIZE} color={QR_INK} backgroundColor={QR_WHITE} ecl="M" />
+                <QRCode value={isRsvp ? buildRsvpQr(ticket) : buildTicketQr(ticket)} size={QR_SIZE} color={QR_INK} backgroundColor={QR_WHITE} ecl="M" />
               </View>
             </View>
 
@@ -261,7 +304,7 @@ export default function TicketScreen() {
               variant="title2"
               align="center"
               style={{ fontFamily: MONO_FONT, letterSpacing: 4, marginTop: t.space.md }}
-              accessibilityLabel={`Ticket code ${code.split('').join(' ')}`}
+              accessibilityLabel={`${isRsvp ? 'RSVP' : 'Ticket'} code ${code.split('').join(' ')}`}
               selectable
             >
               {code}
@@ -276,15 +319,15 @@ export default function TicketScreen() {
           <View style={s.passBottom}>
             <View style={{ flex: 1 }}>
               <AppText variant="caption" tone="faint">
-                Ticket
+                {isRsvp ? 'Admission' : 'Ticket'}
               </AppText>
               <AppText variant="bodyStrong" numberOfLines={1}>
-                {typeName} × {ticket.quantity}
+                {isRsvp ? 'RSVP' : `${typeName} × ${ticket.quantity}`}
               </AppText>
             </View>
             <View style={{ alignItems: 'flex-end' }}>
               <AppText variant="caption" tone="faint">
-                Paid
+                {isRsvp ? 'Price' : 'Paid'}
               </AppText>
               <AppText variant="bodyStrong">{formatCents(ticket.total_charged_cents, { free: 'Free' })}</AppText>
             </View>
@@ -299,7 +342,7 @@ export default function TicketScreen() {
             </View>
           ) : null}
           {/* Only when the server can make passes (APPLE_PASS_* / Google Wallet set): a button that fails gets apps rejected */}
-          {walletOn && token && ticket.status === 'confirmed' ? (
+          {walletOn && !isRsvp && token && ticket.status === 'confirmed' ? (
             <Button
               title={Platform.OS === 'ios' ? 'Add to Apple Wallet' : 'Add to Google Wallet'}
               icon="wallet-outline"

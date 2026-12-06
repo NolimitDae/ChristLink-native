@@ -25,7 +25,7 @@ export function WalletTicketCard({ item }: { item: WalletItem }) {
           <View style={styles.headerRow}>
             <View style={{ flex: 1, minWidth: 0 }}>
               <AppText variant="overline" tone="gold" style={{ fontSize: 10 }}>
-                {isRsvp ? 'RSVP' : item.checkedIn ? 'Checked in' : 'Ticket'}
+                {item.checkedIn ? 'Checked in' : isRsvp ? 'RSVP' : 'Ticket'}
               </AppText>
               <AppText variant="title3" numberOfLines={1}>
                 {item.name}
@@ -62,7 +62,7 @@ export function WalletTicketCard({ item }: { item: WalletItem }) {
               {isRsvp ? 'RSVP · Free' : `${item.typeName} × ${item.qty}`}
             </AppText>
           </View>
-          {isRsvp ? (
+          {!item.code ? (
             <Ionicons name="arrow-forward-circle-outline" size={26} color={t.c.goldText} />
           ) : (
             <View style={styles.codeWrap}>

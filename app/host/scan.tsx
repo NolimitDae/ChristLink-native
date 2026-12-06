@@ -128,10 +128,10 @@ export default function ScanScreen() {
 
     const payload = parseScan(raw);
     if (payload.kind === 'invalid') {
-      record('fail', 'Not a Christ Link code', 'This QR code isn’t a ticket or volunteer pass.');
+      record('fail', 'Not a Christ Link code', 'This QR code isn’t a ticket, RSVP or volunteer pass.');
       return;
     }
-    const key = payload.kind === 'ticket' ? payload.data.ticketId : payload.code;
+    const key = payload.kind === 'ticket' ? payload.data.ticketId : payload.kind === 'rsvp' ? payload.data.rsvpId : payload.code;
     if (seen.current.has(key)) {
       record('repeat', 'Already scanned', 'This code was checked in earlier on this device.');
       return;
@@ -146,7 +146,7 @@ export default function ScanScreen() {
     setProcessing(true);
     try {
       if (asServe) {
-        const code = payload.kind === 'ticket' ? payload.data.code : payload.code;
+        const code = payload.kind === 'ticket' || payload.kind === 'rsvp' ? payload.data.code : payload.code;
         const r = await serveCheckIn(code);
         if (r.valid) {
           seen.current.add(key);
@@ -155,18 +155,22 @@ export default function ScanScreen() {
           record('fail', 'Not checked in', r.error ?? r.message ?? 'This volunteer pass isn’t valid.');
         }
       } else if (eventId && token) {
-        if (payload.kind === 'ticket' && payload.data.eventId !== eventId) {
-          record('fail', 'Wrong event', 'This ticket is for a different event.');
+        if ((payload.kind === 'ticket' || payload.kind === 'rsvp') && payload.data.eventId !== eventId) {
+          record('fail', 'Wrong event', `This ${payload.kind === 'rsvp' ? 'RSVP' : 'ticket'} is for a different event.`);
           return;
         }
         const r = await verifyTicket(
-          payload.kind === 'ticket' ? { ticketId: payload.data.ticketId, code: payload.data.code, eventId } : { code: payload.code, eventId },
+          payload.kind === 'ticket'
+            ? { ticketId: payload.data.ticketId, code: payload.data.code, eventId }
+            : payload.kind === 'rsvp'
+              ? { rsvpId: payload.data.rsvpId, code: payload.data.code, eventId }
+              : { code: payload.code, eventId },
           token,
         );
         if (r.valid) {
           seen.current.add(key);
           const holder = r.ticket?.profiles?.full_name ?? r.ticket?.ticket_type_name;
-          record('ok', 'Valid ticket', [r.message, holder].filter(Boolean).join(' · ') || 'Checked in');
+          record('ok', r.ticket?.kind === 'rsvp' ? 'Valid RSVP' : 'Valid ticket', [r.message, holder].filter(Boolean).join(' · ') || 'Checked in');
           refreshAttendance();
         } else {
           record('fail', 'Not valid', r.error ?? r.message ?? 'This ticket can’t be checked in.');
@@ -208,7 +212,7 @@ export default function ScanScreen() {
             Scan tickets with your camera
           </AppText>
           <AppText variant="callout" tone="muted" align="center" style={{ marginTop: t.space.xs, maxWidth: 320 }}>
-            We use the camera only while this screen is open to read QR codes on tickets and volunteer passes. Nothing is recorded or saved.
+            We use the camera only while this screen is open to read QR codes on tickets, RSVPs and volunteer passes. Nothing is recorded or saved.
           </AppText>
           {permission.canAskAgain ? (
             <Button title="Allow camera" icon="camera-outline" size="lg" onPress={requestPermission} style={{ marginTop: t.space.lg }} />
@@ -238,7 +242,7 @@ export default function ScanScreen() {
     );
   }
 
-  const title = serveMode ? 'Volunteer check-in' : eventName ?? (eventId ? 'Ticket check-in' : 'Choose an event');
+  const title = serveMode ? 'Volunteer check-in' : eventName ?? (eventId ? 'Check-in' : 'Choose an event');
   const resultColor = result?.outcome === 'ok' ? t.c.success : result?.outcome === 'fail' ? t.c.danger : t.c.gold;
 
   return (

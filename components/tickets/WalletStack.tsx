@@ -84,7 +84,7 @@ export function WalletStack({ items, onOpen }: { items: WalletItem[]; onOpen: (i
               }}
               accessibilityRole="button"
               accessibilityLabel={`${item.name}, ${formatDateShort(item.start)}${item.kind === 'rsvp' ? ', RSVP' : `, ${item.typeName} times ${item.qty}`}`}
-              accessibilityHint={expanded ? (item.kind === 'rsvp' ? 'Opens the event' : 'Opens your ticket QR code') : 'Expands this ticket'}
+              accessibilityHint={expanded ? (item.kind === 'rsvp' && !item.code ? 'Opens the event' : `Opens your ${item.kind === 'rsvp' ? 'RSVP' : 'ticket'} QR code`) : 'Expands this ticket'}
               accessibilityState={{ expanded }}
               style={({ pressed }) => ({ opacity: pressed && expanded ? 0.92 : 1 })}
             >

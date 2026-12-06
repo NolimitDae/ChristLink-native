@@ -510,7 +510,7 @@ export function decideRefundRequest(requestId: string, action: 'approve' | 'deny
 }
 
 export function verifyTicket(
-  payload: { ticketId?: string; code?: string; eventId: string },
+  payload: { ticketId?: string; rsvpId?: string; code?: string; eventId: string },
   accessToken: string,
 ): Promise<TicketVerifyResult> {
   return apiFetch('/api/tickets/verify', json(payload), accessToken);

@@ -1136,3 +1136,13 @@ skeletons for seconds, and "Draft — pending legal review" on the terms.
   HEIC/PNG); the server now stores the allowed image type the bytes show (PR 27, live).
 - Not finished: App Review contact phone + sign-in notes, App Privacy answers, Submit for Review (owner).
 - Test: cover photo, gallery and profile photo uploads in build 3; staying signed in; polls.
+
+## 2026-12-06 — RSVP passes with QR check-in
+- Changed: every RSVP has a door code (migration `20261206000000_rsvp_passes`: `rsvps.code`, `checked_in_at`,
+  `checked_in_by`; existing RSVPs get codes). Tickets tab shows the code on RSVP cards and opens a pass screen with a
+  QR (`/ticket/<rsvpId>?rsvp=1`, same screen as tickets, no price/wallet/refund); the event page shows "Pass" next to
+  "Going". QR payload `{"rsvpId","eventId","code","status"}` (ticket payload unchanged). The scanner and
+  `POST /api/tickets/verify` check in RSVPs by QR or typed code, host only, once; attendance counts RSVPs.
+- Not finished: Apple/Google Wallet passes for RSVPs.
+- Test: RSVP to a free event from one account → Tickets → open the pass; as host, scan it (Valid RSVP), scan again
+  (Already checked in), type the code; the check-in counter goes up.
