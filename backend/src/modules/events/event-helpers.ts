@@ -90,7 +90,7 @@ export function eventsWithDetails(where: Prisma.Sql, tail: Prisma.Sql = Prisma.e
       (select count(*) from public.rsvps r where r.event_id = e.id and r.status = 'confirmed')::int as confirmed_rsvps,
       e.rsvp_count, e.requires_approval, e.view_count, e.sales_cutoff,
       e.is_repost, e.source_url, e.ticket_url, e.organizer_name,
-      e.series_id, e.series_index, es.rule as repeat_rule
+      e.series_id, e.series_index, es.rule as repeat_rule, e.song
     from public.events e join public.profiles p on p.id = e.host_id
       left join public.event_series es on es.id = e.series_id and es.ended_at is null
     where ${where} ${tail}`;

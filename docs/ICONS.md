@@ -24,5 +24,7 @@ One concept = one icon everywhere. Preview: `/styleguide` → Faith icons.
 | Add to calendar | `calendar-outline` | same as dates |
 | Waitlist | `hourglass-outline` | join / on the waitlist |
 | Reminder (prayer, event) | `alarm-outline` | notification inbox stays `notifications-outline` |
+| Song (add a song, profile/event song) | `musical-notes-outline` | play/pause a snippet = `play` / `pause` ("Listen on" is a text button) |
+| Post photo | `image-outline` | |
 
 Profile hobbies and "open to connect" options keep the same mapping (lib/profileOptions.ts).

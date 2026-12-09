@@ -19,8 +19,8 @@ export class CommunityController {
 
   @Post('community-posts')
   @HttpCode(200)
-  create(@CurrentUser('id') userId: string, @Body() b: BodyText & { image_url?: unknown }) {
-    return this.community.createPost(userId, b?.body, b?.image_url);
+  create(@CurrentUser('id') userId: string, @Body() b: BodyText & { image_url?: unknown; song?: unknown }) {
+    return this.community.createPost(userId, b?.body, b?.image_url, b?.song);
   }
 
   @Post('upload-post-image')

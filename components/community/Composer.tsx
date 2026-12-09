@@ -8,7 +8,9 @@ import { useGettingStarted } from '../../contexts/GettingStartedContext';
 import { createCommunityPost, uploadPostImage } from '../../lib/api';
 import { setPostType } from '../../lib/features';
 import { haptic } from '../../lib/haptics';
-import type { CommunityPost } from '../../lib/types';
+import type { CommunityPost, Song } from '../../lib/types';
+import { SongCard } from '../music/SongCard';
+import { SongPicker } from '../music/SongPicker';
 import { communityPostSchema, formatZodErrors } from '../../lib/validation';
 import { confirmKindness } from './kindnessCheck';
 import { Avatar } from '../Avatar';
@@ -29,6 +31,8 @@ export function Composer({ onPosted }: { onPosted: (post: CommunityPost) => void
   const [type, setType] = useState<ComposerType | null>(null);
   const [content, setContent] = useState('');
   const [photo, setPhoto] = useState<PickedImage | null>(null);
+  const [song, setSong] = useState<Song | null>(null);
+  const [pickingSong, setPickingSong] = useState(false);
   const [busy, setBusy] = useState(false);
 
   if (!session) {
@@ -57,9 +61,9 @@ export function Composer({ onPosted }: { onPosted: (post: CommunityPost) => void
       showToast('Choose what kind of post this is', 'info');
       return;
     }
-    // A photo can stand on its own; text is checked only when there is some
+    // A photo or a song can stand on its own; text is checked only when there is some
     const text = content.trim();
-    if (text || !photo) {
+    if (text || (!photo && !song)) {
       const parsed = communityPostSchema.safeParse({ content });
       if (!parsed.success) {
         showToast(formatZodErrors(parsed.error), 'error');
@@ -70,13 +74,14 @@ export function Composer({ onPosted }: { onPosted: (post: CommunityPost) => void
     setBusy(true);
     try {
       const image_url = photo ? (await uploadPostImage(photo.dataUrl, session.access_token)).url : undefined;
-      const post = await createCommunityPost(text, session.access_token, { image_url });
+      const post = await createCommunityPost(text, session.access_token, { image_url, song });
       await setPostType(post.id, type);
       haptic.success();
       refreshSetup();
       onPosted({
         ...post,
         image_url: post.image_url ?? image_url,
+        song: post.song ?? song,
         post_type: type,
         user_id: post.user_id || session.user.id,
         profiles: post.profiles ?? {
@@ -89,6 +94,7 @@ export function Composer({ onPosted }: { onPosted: (post: CommunityPost) => void
       });
       setContent('');
       setPhoto(null);
+      setSong(null);
       setType(null);
       showToast('Posted', 'success');
     } catch (err) {
@@ -141,8 +147,17 @@ export function Composer({ onPosted }: { onPosted: (post: CommunityPost) => void
           />
         </View>
       ) : null}
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.sm }}>
+      {song ? <SongCard song={song} playKey="composer" onRemove={() => setSong(null)} /> : null}
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.xs }}>
         <IconButton icon="image-outline" label={photo ? 'Change photo' : 'Add a photo'} tone="plain" color={t.c.textMuted} onPress={choosePhoto} disabled={busy} />
+        <IconButton
+          icon="musical-notes-outline"
+          label={song ? 'Change song' : 'Add a song'}
+          tone="plain"
+          color={t.c.textMuted}
+          onPress={() => setPickingSong(true)}
+          disabled={busy}
+        />
         {/* The count only matters near the limit; an always-on 0/1000 is noise */}
         {remaining <= 200 ? (
           <AppText variant="caption" tone={remaining < 50 ? 'danger' : 'faint'} accessibilityLabel={`${remaining} characters left`} style={{ flex: 1 }}>
@@ -151,8 +166,9 @@ export function Composer({ onPosted }: { onPosted: (post: CommunityPost) => void
         ) : (
           <View style={{ flex: 1 }} />
         )}
-        <Button title="Post" size="sm" onPress={submit} loading={busy} disabled={!type || (!content.trim() && !photo)} />
+        <Button title="Post" size="sm" onPress={submit} loading={busy} disabled={!type || (!content.trim() && !photo && !song)} />
       </View>
+      <SongPicker visible={pickingSong} onClose={() => setPickingSong(false)} onDone={setSong} initial={song} />
     </Card>
   );
 }

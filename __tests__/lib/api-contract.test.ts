@@ -63,6 +63,7 @@ const cases: Case[] = [
   ['getIdentityStatus', () => api.getIdentityStatus(T), 'GET', '/api/identity/status'],
   ['createCommunityPost', () => api.createCommunityPost('hello', T), 'POST', '/api/community-posts', { content: 'hello', body: 'hello' }],
   ['createCommunityPost (photo)', () => api.createCommunityPost('', T, { image_url: 'https://f/x.webp' }), 'POST', '/api/community-posts', { content: '', body: '', image_url: 'https://f/x.webp' }],
+  ['searchSongs', () => api.searchSongs(' way maker ', T), 'GET', '/api/music/search?q=way%20maker'],
   ['uploadPostImage', () => api.uploadPostImage('data:', T), 'POST', '/api/upload-post-image', { dataUrl: 'data:' }],
   ['deleteCommunityPost', () => api.deleteCommunityPost('p1', T), 'DELETE', '/api/community-posts/p1'],
   ['amenPost', () => api.amenPost('p1', T), 'POST', '/api/community-posts/p1/amen'],

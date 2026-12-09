@@ -4,6 +4,8 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { AUTHOR_SELECT, clampInt, isUuid, prismaCode, sanitizeText } from './text';
 import { assertAllowed } from '../../common/content-filter';
 import { isOwnUpload, StorageService } from '../storage/storage.service';
+import { Prisma } from '../../../prisma/generated/client';
+import { parseSong } from '../music/song';
 
 export const POST_TYPES = ['prayer', 'praise', 'testimony', 'encouragement'];
 const MAX_POST = 5000;
@@ -70,21 +72,23 @@ export class CommunityService {
     return imageUrl;
   }
 
-  /** Text is optional when the post has a photo; the content filter still checks any text. */
-  async createPost(userId: string, body: unknown, imageUrl?: unknown) {
+  /** Text is optional when the post has a photo or a song; the content filter still checks any text. */
+  async createPost(userId: string, body: unknown, imageUrl?: unknown, songIn?: unknown) {
     const image_url = this.cleanImage(userId, imageUrl);
-    const safe = image_url && !sanitizeText(body)
+    const parsedSong = parseSong(songIn);
+    const song = parsedSong && parsedSong !== Prisma.DbNull ? parsedSong : undefined;
+    const safe = (image_url || song) && !sanitizeText(body)
       ? ''
       : this.cleanBody(body, 'Post body required.', MAX_POST, `Post must be ${MAX_POST} characters or less.`);
     return this.prisma.community_posts.create({
-      data: { author_id: userId, body: safe, image_url },
+      data: { author_id: userId, body: safe, image_url, ...(song ? { song: { ...song } } : {}) },
       include: { profiles: { select: AUTHOR_SELECT } },
     });
   }
 
   private async ownPost(userId: string, postId: string) {
     const post = isUuid(postId)
-      ? await this.prisma.community_posts.findUnique({ where: { id: postId }, select: { author_id: true, image_url: true } })
+      ? await this.prisma.community_posts.findUnique({ where: { id: postId }, select: { author_id: true, image_url: true, song: true } })
       : null;
     if (!post) throw new NotFoundException('Post not found.');
     if (post.author_id !== userId) throw new ForbiddenException('Not your post.');
@@ -93,7 +97,7 @@ export class CommunityService {
 
   async updatePost(userId: string, postId: string, body: unknown) {
     const post = await this.ownPost(userId, postId);
-    const safe = post.image_url && !sanitizeText(body)
+    const safe = (post.image_url || post.song) && !sanitizeText(body)
       ? ''
       : this.cleanBody(body, 'Body required.', MAX_POST, `Post must be ${MAX_POST} characters or less.`);
     return this.prisma.community_posts.update({

@@ -58,6 +58,7 @@ import { RsvpCelebration } from '../../../components/event/RsvpCelebration';
 import { peekEvent } from '../../../lib/eventCache';
 import { SeriesDates } from '../../../components/event/SeriesDates';
 import { EventPolls } from '../../../components/event/EventPolls';
+import { SongCard } from '../../../components/music/SongCard';
 import { useAttendance } from '../../../components/event/useAttendance';
 import { clearEventReminders, setupEventReminders } from '../../../components/event/reminders';
 import { LoadError } from '../../../components/LoadError';
@@ -688,6 +689,12 @@ export default function EventDetailScreen() {
             sub={event.max_capacity ? `of ${event.max_capacity} spots` : event.going_count === 1 ? 'person' : 'people'}
           />
         </InfoGrid>
+
+        {event.song ? (
+          <View style={s.section}>
+            <SongCard song={event.song} playKey={`event:${event.id}`} />
+          </View>
+        ) : null}
 
         {!repost ? (
           <View style={s.section}>

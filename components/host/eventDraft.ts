@@ -2,7 +2,8 @@ import { createEventSchema } from '../../lib/validation';
 import { cleanPoll } from '../../lib/polls';
 import { parseDollarsToCents } from '../../lib/fees';
 import { deviceTimeZone, isRepeatRule, localDay, type RepeatChoice } from '../../lib/eventRepeat';
-import type { CreateEventPayload, Event, EventFormat, TicketType } from '../../lib/types';
+import { cleanSong } from '../../lib/music';
+import type { CreateEventPayload, Event, EventFormat, Song, TicketType } from '../../lib/types';
 
 export interface TicketDraft {
   key: string;
@@ -19,6 +20,8 @@ export interface EventDraft {
   cover_url: string | null;
   gallery_urls: string[];
   forum_enabled: boolean;
+  /** Song shown on the event page (lib/music.ts); null for none. */
+  song: Song | null;
   start: Date | null;
   end: Date | null;
   format: EventFormat;
@@ -63,6 +66,7 @@ export function emptyDraft(): EventDraft {
     cover_url: null,
     gallery_urls: [],
     forum_enabled: true,
+    song: null,
     start: null,
     end: null,
     format: 'in_person',
@@ -97,6 +101,7 @@ export function draftFromEvent(e: Event): EventDraft {
     cover_url: e.cover_url ?? null,
     gallery_urls: e.gallery_urls ?? [],
     forum_enabled: e.forum_enabled ?? true,
+    song: e.song ?? null,
     start: toDate(e.start_date),
     end: toDate(e.end_date),
     format: e.format ?? 'in_person',
@@ -154,6 +159,8 @@ export function draftToPayload(d: EventDraft): CreateEventPayload {
     forum_enabled: d.forum_enabled,
     cover_url: d.cover_url ?? undefined,
     gallery_urls: d.gallery_urls,
+    // Always sent, so removing it on an edit clears it
+    song: d.song ? cleanSong(d.song) : null,
     publish_at: d.schedule && d.publish_at ? d.publish_at.toISOString() : undefined,
   };
 }

@@ -18,7 +18,10 @@ import {
   parseHobbies,
   toggle,
 } from '../../lib/profileOptions';
-import type { Profile } from '../../lib/types';
+import type { Profile, Song } from '../../lib/types';
+import { cleanSong } from '../../lib/music';
+import { SongCard } from '../music/SongCard';
+import { SongPicker } from '../music/SongPicker';
 import { formatZodErrors, profileUpdateSchema } from '../../lib/validation';
 import { Avatar } from '../Avatar';
 import { AppText, BottomSheet, Button, Chip, ChipRow, Field } from '../ui';
@@ -40,6 +43,7 @@ interface Form {
   testimony: string;
   avatar_color: string | null;
   avatar_ring_color: string | null;
+  song: Song | null;
 }
 
 function fromProfile(p: Profile | null): Form {
@@ -60,6 +64,7 @@ function fromProfile(p: Profile | null): Form {
     testimony: p?.testimony ?? '',
     avatar_color: p?.avatar_color ?? null,
     avatar_ring_color: p?.avatar_ring_color ?? null,
+    song: p?.song ?? null,
   };
 }
 
@@ -95,6 +100,7 @@ export function EditProfileSheet({
   const [form, setForm] = useState<Form>(() => fromProfile(profile));
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [pickingSong, setPickingSong] = useState(false);
 
   useEffect(() => {
     if (visible) {
@@ -148,6 +154,8 @@ export function EditProfileSheet({
           testimony: form.testimony.trim(),
           ...(form.avatar_color ? { avatar_color: form.avatar_color } : {}),
           avatar_ring_color: form.avatar_ring_color,
+          // Sent only when changed: null removes it
+          ...(form.song !== (profile?.song ?? null) ? { song: form.song ? cleanSong(form.song) : null } : {}),
         },
         token,
       );
@@ -227,6 +235,21 @@ export function EditProfileSheet({
         <Field label="City" value={form.city} onChangeText={set('city')} maxLength={100} textContentType="addressCity" />
         <Field label="Bio" value={form.bio} onChangeText={set('bio')} multiline maxLength={300} hint={`${form.bio.length}/300`} />
 
+        <View style={s.group}>
+          <GroupLabel>Profile song</GroupLabel>
+          {form.song ? (
+            <SongCard song={form.song} playKey="profile-edit" onRemove={() => setForm(f => ({ ...f, song: null }))} />
+          ) : null}
+          <Button
+            title={form.song ? 'Change song or start' : 'Choose a song'}
+            icon="musical-notes-outline"
+            variant="secondary"
+            size="sm"
+            onPress={() => setPickingSong(true)}
+            style={{ alignSelf: 'flex-start' }}
+          />
+        </View>
+
         <Field label="Instagram" value={form.instagram_url} onChangeText={set('instagram_url')} placeholder="instagram.com/yourhandle" {...socialProps} />
         <Field label="Facebook" value={form.facebook_url} onChangeText={set('facebook_url')} placeholder="facebook.com/yourpage" {...socialProps} />
         <Field label="TikTok" value={form.tiktok_url} onChangeText={set('tiktok_url')} placeholder="tiktok.com/@yourhandle" {...socialProps} />
@@ -284,6 +307,13 @@ export function EditProfileSheet({
           error={error}
         />
       </View>
+      <SongPicker
+        visible={pickingSong}
+        onClose={() => setPickingSong(false)}
+        onDone={song => setForm(f => ({ ...f, song }))}
+        initial={form.song}
+        title="Profile song"
+      />
     </BottomSheet>
   );
 }

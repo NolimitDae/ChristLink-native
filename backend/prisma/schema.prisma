@@ -139,6 +139,8 @@ model community_posts {
   post_type            String?
   prayer_id            String?                @db.Uuid
   image_url            String?
+  /// Attached song (modules/music/song.ts): { title, artist, artwork_url, preview_url, apple_url, start_ms }
+  song                 Json?
   community_post_amens community_post_amens[]
   profiles             profiles               @relation(fields: [author_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
   community_replies    community_replies[]
@@ -326,6 +328,8 @@ model events {
   /// One date of a repeating free event (series.ts); series_index 0 is the first date
   series_id          String?             @db.Uuid
   series_index       Int?
+  /// Song the host set for the event (modules/music/song.ts)
+  song               Json?
   church_events      church_events[]
   coupons            coupons[]
   event_forum_posts  event_forum_posts[]
@@ -488,7 +492,9 @@ model profiles {
   prayer_supporters                                                   Json                     @default("[]")
   identity_verified                                                   Boolean?                 @default(false)
   identity_verified_at                                                DateTime?                @db.Timestamptz(6)
-  blocks_blocks_blocked_idToprofiles                                  blocks[]                 @relation("blocks_blocked_idToprofiles")
+  /// Profile song (modules/music/song.ts)
+  song                                                                Json?
+  blocks_blocks_blocked_idToprofiles                                 blocks[]                 @relation("blocks_blocked_idToprofiles")
   blocks_blocks_blocker_idToprofiles                                  blocks[]                 @relation("blocks_blocker_idToprofiles")
   church_claims_church_claims_decided_byToprofiles                    church_claims[]          @relation("church_claims_decided_byToprofiles")
   church_claims_church_claims_user_idToprofiles                       church_claims[]          @relation("church_claims_user_idToprofiles")

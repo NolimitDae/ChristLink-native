@@ -9,8 +9,27 @@ export interface HostStripeAccount {
   charges_enabled?: boolean;
 }
 
+/** A song on a post, profile or event: Apple's 30 s preview plus where the snippet starts (docs: lib/songPlayer.ts). */
+export interface Song {
+  title: string;
+  artist: string;
+  artwork_url: string;
+  preview_url: string;
+  apple_url: string;
+  start_ms: number;
+}
+
+/** One row of GET /api/music/search. */
+export interface SongResult extends Omit<Song, 'start_ms'> {
+  id: string;
+  album: string | null;
+  preview_ms: number;
+}
+
 export interface Profile {
   id: string;
+  /** Profile song; null once removed. */
+  song?: Song | null;
   email?: string;
   full_name: string;
   bio?: string;
@@ -122,6 +141,8 @@ export interface Event {
   repeat_rule?: RepeatRule | null;
   /** Event page only: the rule and the next dates. */
   series?: EventSeries | null;
+  /** Song the host set for the event. */
+  song?: Song | null;
 }
 
 export interface EventSeries {
@@ -147,7 +168,8 @@ export interface CommunityPost {
   id: string;
   user_id: string;
   content: string;
-  image_url?: string;
+  image_url?: string | null;
+  song?: Song | null;
   amen_count: number;
   has_amened?: boolean;
   reply_count: number;
@@ -240,6 +262,8 @@ export interface CreateEventPayload {
   cover_url?: string;
   gallery_urls?: string[];
   publish_at?: string;
+  /** Song on the event page; null removes it. */
+  song?: Song | null;
   /** Make it repeat (free events only); null removes the rule while the first date is a draft. */
   repeat?: RepeatPayload | null;
   /** With an edit to one date of a series: make the same changes to this and all later dates. */
