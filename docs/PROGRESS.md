@@ -1148,3 +1148,15 @@ skeletons for seconds, and "Draft — pending legal review" on the terms.
   (APPLE_PASS_* / GOOGLE_WALLET_*), same as tickets.
 - Test: RSVP to a free event from one account → Tickets → open the pass; as host, scan it (Valid RSVP), scan again
   (Already checked in), type the code; the check-in counter goes up.
+
+## 2026-12-10 — One photo on Community posts
+- Changed: the Community composer has a photo button (library, max 5 MB) with a removable thumbnail; the photo uploads
+  through new `POST /api/upload-post-image` (R2 `posts/<user>/`, WebP like other images) and its URL is saved on the
+  post (migration `20261210000000_post_images`: `community_posts.image_url`). The server only accepts the author's
+  own upload URL (`isOwnUpload` in storage.service). A post may be photo-only (text empty); text, when present, still
+  goes through the content filter and kindness check. Post cards show the photo rounded at its own shape (clamped
+  4:5 to 1.91:1); tap opens it full screen (the event gallery viewer). Reporting a post covers its photo.
+- Not finished: there is no separate post detail screen (the card with its replies is the detail); editing a post
+  can't add/remove its photo; the old website doesn't show post photos.
+- Test: post with photo + text, photo only, text only; remove the photo before posting; tap a photo in the feed;
+  a very tall and a very wide photo; an iPhone HEIC photo.

@@ -163,6 +163,35 @@ describe('Social + admin (e2e)', () => {
     await http.delete(`/api/community-posts/${post.id}`).set(auth(alice)).expect(404, { error: 'Post not found.' });
   });
 
+  it('community post photo: upload, own-storage check, photo-only posts', async () => {
+    const up = await http.post('/api/upload-post-image').set(auth(alice)).send({ dataUrl: PNG }).expect(200);
+    expect(up.body.url).toMatch(new RegExp(`/posts/${alice.id}/[0-9a-f-]+\\.webp$`));
+    await http.post('/api/upload-post-image').send({ dataUrl: PNG }).expect(401);
+    await http.post('/api/upload-post-image').set(auth(alice)).send({ dataUrl: 'nope' }).expect(400, { error: 'Invalid image data.' });
+
+    const bad = { error: 'Invalid photo. Please upload it again.' };
+    await http.post('/api/community-posts').set(auth(alice)).send({ body: 'Hi', image_url: 'https://evil.example/x.webp' }).expect(400, bad);
+    // Someone else's upload can't be attached
+    await http.post('/api/community-posts').set(auth(bob)).send({ body: 'Hi', image_url: up.body.url }).expect(400, bad);
+    await http.post('/api/community-posts').set(auth(alice)).send({ body: '', image_url: 42 }).expect(400, bad);
+
+    const photoOnly = await http.post('/api/community-posts').set(auth(alice)).send({ body: '  ', image_url: up.body.url }).expect(200);
+    expect(photoOnly.body).toMatchObject({ body: '', image_url: up.body.url, author_id: alice.id });
+    const withText = await http.post('/api/community-posts').set(auth(alice)).send({ body: 'Sunrise service', image_url: up.body.url }).expect(200);
+    expect(withText.body).toMatchObject({ body: 'Sunrise service', image_url: up.body.url });
+    // The content filter still applies to the text
+    await http.post('/api/community-posts').set(auth(alice)).send({ body: 'this sh1t is great', image_url: up.body.url }).expect(400);
+    const plain = await http.post('/api/community-posts').set(auth(alice)).send({ body: 'No photo' }).expect(200);
+    expect(plain.body.image_url).toBeNull();
+
+    const feed = await http.get('/api/community-posts?limit=10').expect(200);
+    expect(feed.body.posts.find((p: { id: string }) => p.id === photoOnly.body.id)).toMatchObject({ image_url: up.body.url, body: '' });
+    // A photo post can have its text cleared; a text-only post can't
+    await http.patch(`/api/community-posts/${withText.body.id}`).set(auth(alice)).send({ body: '' }).expect(200);
+    await http.patch(`/api/community-posts/${plain.body.id}`).set(auth(alice)).send({ body: '' }).expect(400, { error: 'Body required.' });
+    await prisma.community_posts.deleteMany({ where: { id: { in: [photoOnly.body.id, withText.body.id, plain.body.id] } } });
+  });
+
   it('uploads and identity verification through admin review', async () => {
     const av = await http.post('/api/upload-avatar').set(auth(alice)).send({ dataUrl: PNG }).expect(200);
     // Uploads are re-encoded as WebP (resized) before they're stored

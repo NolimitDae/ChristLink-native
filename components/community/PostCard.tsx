@@ -10,6 +10,7 @@ import { Avatar } from '../Avatar';
 import { AppText, Card, IconButton } from '../ui';
 import { POST_TYPE_LABEL, isShareable } from './postTypes';
 import { RepliesThread } from './RepliesThread';
+import { PostPhoto } from './PostPhoto';
 import { AppIcon } from '../icons/AppIcon';
 
 const DOUBLE_TAP_MS = 280;
@@ -109,10 +110,21 @@ export const PostCard = memo(function PostCard({ post, onAmen, onMenu, onShare, 
           <IconButton icon="ellipsis-horizontal" label="Post options" tone="plain" size={34} color={t.c.textMuted} onPress={() => onMenu(post)} />
         </View>
 
-        <Pressable onPress={onBodyPress} accessibilityLabel={post.content} accessibilityHint="Double tap quickly to say Amen">
-          <AppText variant="body" style={{ marginTop: t.space.sm }}>
-            {post.content}
-          </AppText>
+        <Pressable
+          onPress={onBodyPress}
+          accessibilityLabel={post.content || `Photo from ${name}`}
+          accessibilityHint="Double tap quickly to say Amen"
+        >
+          {post.content ? (
+            <AppText variant="body" style={{ marginTop: t.space.sm }}>
+              {post.content}
+            </AppText>
+          ) : null}
+          {post.image_url ? (
+            <View style={{ marginTop: t.space.sm }}>
+              <PostPhoto uri={post.image_url} label={post.content ? `Photo: ${post.content.slice(0, 80)}` : `Photo from ${name}`} />
+            </View>
+          ) : null}
           <Animated.View pointerEvents="none" style={[s.popWrap, { opacity: popOpacity }]} importantForAccessibility="no-hide-descendants">
             <Animated.View style={[s.popBadge, { transform: [{ scale: pop }] }]}>
               <AppIcon name="pray" size={40} color={t.c.gold} />
@@ -148,7 +160,7 @@ export const PostCard = memo(function PostCard({ post, onAmen, onMenu, onShare, 
               {post.reply_count > 0 ? `${post.reply_count} ${post.reply_count === 1 ? 'reply' : 'replies'}` : 'Reply'}
             </AppText>
           </Pressable>
-          {isShareable(post.post_type) ? (
+          {isShareable(post.post_type) && post.content ? (
             <Pressable onPress={() => onShare(post)} accessibilityRole="button" accessibilityLabel="Share testimony" style={s.action}>
               <Ionicons name="share-outline" size={18} color={t.c.textMuted} />
               <AppText variant="caption" tone="muted">

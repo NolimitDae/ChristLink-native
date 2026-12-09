@@ -99,6 +99,17 @@ export class StorageService {
   }
 }
 
+/**
+ * True when `url` is a file this API stored for `ownerId` under `prefix` (`<R2_PUBLIC_URL>/<prefix>/<ownerId>/<file>`),
+ * so a saved image can't point at another site or at someone else's upload.
+ */
+export function isOwnUpload(url: unknown, prefix: string, ownerId: string): url is string {
+  const base = appConfig().r2.public_url;
+  if (!base || typeof url !== 'string' || url.length > 1000) return false;
+  const start = `${base}/${prefix}/${ownerId}/`;
+  return url.startsWith(start) && /^[\w-]+\.[a-z0-9]{2,5}$/i.test(url.slice(start.length));
+}
+
 const mb = (bytes: number) => `${Math.round(bytes / 1048576)}MB`;
 
 /** Trust boundary: checks the declared type against the allow-list, the size, and the file's magic bytes. */

@@ -565,9 +565,17 @@ export async function getCommunityPosts(accessToken?: string, signal?: AbortSign
   return { posts: (res.posts ?? []).map(normalizePost) };
 }
 
-export async function createCommunityPost(content: string, accessToken: string): Promise<CommunityPost> {
-  const res = await apiFetch<RawPost & { post?: RawPost }>('/api/community-posts', json({ content, body: content }), accessToken);
+/** `image_url` comes from uploadPostImage; text may be empty when a photo is attached. */
+export async function createCommunityPost(content: string, accessToken: string, extra: { image_url?: string } = {}): Promise<CommunityPost> {
+  const body: Record<string, unknown> = { content, body: content };
+  if (extra.image_url) body.image_url = extra.image_url;
+  const res = await apiFetch<RawPost & { post?: RawPost }>('/api/community-posts', json(body), accessToken);
   return normalizePost(res.post ?? res);
+}
+
+/** Stores one Community post photo (a base64 data URL, max 5 MB); returns its public URL for createCommunityPost. */
+export function uploadPostImage(dataUrl: string, accessToken: string): Promise<{ url: string }> {
+  return apiFetch('/api/upload-post-image', json({ dataUrl }), accessToken);
 }
 
 export function deleteCommunityPost(postId: string, accessToken: string): Promise<unknown> {

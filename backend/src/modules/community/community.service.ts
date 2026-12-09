@@ -3,9 +3,11 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { AUTHOR_SELECT, clampInt, isUuid, prismaCode, sanitizeText } from './text';
 import { assertAllowed } from '../../common/content-filter';
+import { isOwnUpload, StorageService } from '../storage/storage.service';
 
 export const POST_TYPES = ['prayer', 'praise', 'testimony', 'encouragement'];
 const MAX_POST = 5000;
+const POST_IMAGE_PREFIX = 'posts';
 
 @Injectable()
 export class CommunityService {
@@ -14,7 +16,13 @@ export class CommunityService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly notifications: NotificationsService,
+    private readonly storage: StorageService,
   ) {}
+
+  /** Stores a post photo (resized to WebP like other public images) at posts/<user>/; returns its public URL. */
+  async uploadImage(userId: string, dataUrl: unknown) {
+    return { url: await this.storage.putDataUrl(POST_IMAGE_PREFIX, userId, dataUrl) };
+  }
 
   /** Authors the viewer blocked (store rule: blocked users' content is hidden from the blocker). */
   private async blockedIds(viewerId?: string): Promise<string[]> {
@@ -55,25 +63,39 @@ export class CommunityService {
     return safe;
   }
 
-  async createPost(userId: string, body: unknown) {
-    const safe = this.cleanBody(body, 'Post body required.', MAX_POST, `Post must be ${MAX_POST} characters or less.`);
+  /** One photo per post, uploaded first through /api/upload-post-image; only the author's own uploads are accepted. */
+  private cleanImage(userId: string, imageUrl: unknown): string | null {
+    if (imageUrl === undefined || imageUrl === null || imageUrl === '') return null;
+    if (!isOwnUpload(imageUrl, POST_IMAGE_PREFIX, userId)) throw new BadRequestException('Invalid photo. Please upload it again.');
+    return imageUrl;
+  }
+
+  /** Text is optional when the post has a photo; the content filter still checks any text. */
+  async createPost(userId: string, body: unknown, imageUrl?: unknown) {
+    const image_url = this.cleanImage(userId, imageUrl);
+    const safe = image_url && !sanitizeText(body)
+      ? ''
+      : this.cleanBody(body, 'Post body required.', MAX_POST, `Post must be ${MAX_POST} characters or less.`);
     return this.prisma.community_posts.create({
-      data: { author_id: userId, body: safe },
+      data: { author_id: userId, body: safe, image_url },
       include: { profiles: { select: AUTHOR_SELECT } },
     });
   }
 
   private async ownPost(userId: string, postId: string) {
     const post = isUuid(postId)
-      ? await this.prisma.community_posts.findUnique({ where: { id: postId }, select: { author_id: true } })
+      ? await this.prisma.community_posts.findUnique({ where: { id: postId }, select: { author_id: true, image_url: true } })
       : null;
     if (!post) throw new NotFoundException('Post not found.');
     if (post.author_id !== userId) throw new ForbiddenException('Not your post.');
+    return post;
   }
 
   async updatePost(userId: string, postId: string, body: unknown) {
-    const safe = this.cleanBody(body, 'Body required.', MAX_POST, `Post must be ${MAX_POST} characters or less.`);
-    await this.ownPost(userId, postId);
+    const post = await this.ownPost(userId, postId);
+    const safe = post.image_url && !sanitizeText(body)
+      ? ''
+      : this.cleanBody(body, 'Body required.', MAX_POST, `Post must be ${MAX_POST} characters or less.`);
     return this.prisma.community_posts.update({
       where: { id: postId },
       data: { body: safe },
