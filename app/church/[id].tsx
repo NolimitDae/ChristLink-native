@@ -180,8 +180,8 @@ export default function ChurchScreen() {
         }
       >
         <View style={{ height: HERO_H + insets.top, backgroundColor: t.c.surface2 }}>
-          {church.photos?.[0] ? (
-            <Image source={{ uri: church.photos[0] }} style={StyleSheet.absoluteFill} resizeMode="cover" accessibilityIgnoresInvertColors />
+          {church.banner_url || church.photos?.[0] ? (
+            <Image source={{ uri: (church.banner_url || church.photos[0]) as string }} style={StyleSheet.absoluteFill} resizeMode="cover" accessibilityIgnoresInvertColors />
           ) : (
             <LinearGradient colors={[t.c.goldDim, t.c.surface2, t.c.bg]} style={StyleSheet.absoluteFill} />
           )}

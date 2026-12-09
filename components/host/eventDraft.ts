@@ -158,6 +158,16 @@ export function draftToPayload(d: EventDraft): CreateEventPayload {
   };
 }
 
+/** Text fields an edit may empty; the PATCH needs null for them, since an omitted field keeps its old value. */
+const CLEARABLE = ['description', 'venue_name', 'address', 'city', 'state', 'zip', 'online_url'] as const;
+
+/** draftToPayload for an edit: emptied or no-longer-applicable fields (an online event's old venue) become null. */
+export function draftToUpdatePayload(d: EventDraft): Record<string, unknown> {
+  const p: Record<string, unknown> = { ...draftToPayload(d) };
+  for (const k of CLEARABLE) if (p[k] === undefined) p[k] = null;
+  return p;
+}
+
 export function ticketCents(tk: TicketDraft): number | null {
   return parseDollarsToCents(tk.price);
 }

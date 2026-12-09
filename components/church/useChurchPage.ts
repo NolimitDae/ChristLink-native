@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useAuth } from '../../contexts/AuthContext';
-import { getEvent, getEvents } from '../../lib/api';
+import { getEvent } from '../../lib/api';
 import { getChurch, getChurchEventIds, getChurchRecurring, getOpenShifts, isFollowingChurch } from '../../lib/features';
 import { logger } from '../../lib/logger';
 import type { Church, ChurchRecurringEvent, Event, ServeShift } from '../../lib/types';
@@ -15,19 +15,13 @@ export type ChurchLoad =
 
 const HOUR = 3_600_000;
 
+/** The server decides what's on the page (linked events and the owner's own, minus ones taken off; series once). */
 async function churchEvents(church: Church): Promise<Event[]> {
   const ids = await getChurchEventIds(church.id).catch(() => [] as string[]);
-  const [linked, hosted] = await Promise.all([
-    Promise.allSettled(ids.slice(0, 20).map(id => getEvent(id))),
-    church.claimed_by ? getEvents({ host_id: church.claimed_by, limit: 20 }).catch(() => ({ events: [] as Event[] })) : Promise.resolve({ events: [] as Event[] }),
-  ]);
-  const byId = new Map<string, Event>();
-  linked.forEach(r => {
-    if (r.status === 'fulfilled') byId.set(r.value.id, r.value);
-  });
-  hosted.events.forEach(e => byId.set(e.id, e));
+  const loaded = await Promise.allSettled(ids.slice(0, 20).map(id => getEvent(id)));
   const cutoff = Date.now() - 2 * HOUR;
-  return [...byId.values()]
+  return loaded
+    .flatMap(r => (r.status === 'fulfilled' ? [r.value] : []))
     .filter(e => e.status !== 'cancelled' && e.status !== 'draft' && (!e.start_date || new Date(e.start_date).getTime() > cutoff))
     .sort((a, b) => (a.start_date ?? '9999').localeCompare(b.start_date ?? '9999'));
 }

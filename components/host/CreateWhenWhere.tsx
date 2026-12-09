@@ -127,7 +127,7 @@ export function CreateWhenWhere({ draft, update, errors, editing, existing }: St
 
       {showOnline ? (
         <Field
-          label="Online link"
+          label="Online link (optional)"
           value={draft.online_url}
           onChangeText={online_url => update({ online_url })}
           placeholder="https://"
@@ -135,7 +135,7 @@ export function CreateWhenWhere({ draft, update, errors, editing, existing }: St
           autoCapitalize="none"
           autoCorrect={false}
           error={errors.online_url}
-          hint="Shared with guests who RSVP or buy a ticket."
+          hint="Zoom, Meet or YouTube link, shared with guests who RSVP or buy a ticket. Leave empty for FaceTime or phone calls."
         />
       ) : null}
 
