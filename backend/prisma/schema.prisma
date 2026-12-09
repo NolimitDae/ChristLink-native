@@ -98,6 +98,7 @@ model churches {
   leaders                                Json                      @default("[]")
   photos                                 String[]                  @default([])
   logo_url                               String?
+  banner_url                             String?
   about                                  String?
   verified                               Boolean                   @default(false)
   claimed_by                             String?                   @db.Uuid
@@ -303,6 +304,7 @@ model events {
   state              String?
   zip                String?
   online_url         String?
+  hidden_from_church Boolean             @default(false)
   max_capacity       Int?
   status             String?             @default("draft")
   image_url          String?

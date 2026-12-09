@@ -1,4 +1,5 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { Prisma } from '../../../prisma/generated/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { isAdmin, OK } from '../reports/is-admin';
@@ -177,24 +178,92 @@ export class ChurchesService {
     return OK;
   }
 
+  /**
+   * Upcoming events on a church page: events linked to it plus every event its owner hosts, minus those taken off the
+   * page (hidden_from_church). A series shows once (its next date). Same shape as before: a list of event ids.
+   */
   async eventIds(churchId: string): Promise<string[]> {
-    const rows = await this.prisma.church_events.findMany({ where: { church_id: churchId }, select: { event_id: true } });
-    return rows.map((r) => r.event_id);
+    const church = await this.prisma.churches.findUnique({ where: { id: churchId }, select: { claimed_by: true } });
+    if (!church) return [];
+    const linked = (await this.prisma.church_events.findMany({ where: { church_id: churchId }, select: { event_id: true } })).map((r) => r.event_id);
+    const sources: Prisma.eventsWhereInput[] = [{ id: { in: linked } }];
+    if (church.claimed_by) sources.push({ host_id: church.claimed_by });
+    const rows = await this.prisma.events.findMany({
+      where: {
+        OR: sources,
+        hidden_from_church: false,
+        status: { notIn: ['draft', 'cancelled'] },
+        AND: [{ OR: [{ start_date: null }, { start_date: { gt: new Date(Date.now() - 2 * 3_600_000) } }] }],
+      },
+      select: { id: true, series_id: true },
+      orderBy: { start_date: 'asc' },
+      take: 300,
+    });
+    const seenSeries = new Set<string>();
+    const ids: string[] = [];
+    for (const r of rows) {
+      if (r.series_id) {
+        if (seenSeries.has(r.series_id)) continue;
+        seenSeries.add(r.series_id);
+      }
+      ids.push(r.id);
+      if (ids.length >= 20) break;
+    }
+    return ids;
+  }
+
+  /** The event, or all dates of its series: a church page shows or hides a repeating event as a whole. */
+  private async eventScope(eventId: string) {
+    const ev = await this.prisma.events.findUnique({ where: { id: eventId }, select: { id: true, host_id: true, series_id: true } });
+    if (!ev) throw new NotFoundException('Event not found.');
+    const ids = ev.series_id
+      ? (await this.prisma.events.findMany({ where: { series_id: ev.series_id }, select: { id: true } })).map((r) => r.id)
+      : [ev.id];
+    return { ev, ids };
   }
 
   /** church_events_insert policy: the caller hosts the event and owns the church (admins included in neither). */
   async linkEvent(uid: string, churchId: string, eventId: string) {
-    const [church, event] = await Promise.all([
-      this.prisma.churches.findUnique({ where: { id: churchId }, select: { claimed_by: true } }),
-      this.prisma.events.findUnique({ where: { id: eventId }, select: { host_id: true } }),
-    ]);
+    const church = await this.prisma.churches.findUnique({ where: { id: churchId }, select: { claimed_by: true } });
     if (!church) throw new NotFoundException('Church not found.');
-    if (!event) throw new NotFoundException('Event not found.');
-    if (church.claimed_by !== uid || event.host_id !== uid) {
+    const { ev, ids } = await this.eventScope(eventId);
+    if (church.claimed_by !== uid || ev.host_id !== uid) {
       throw new ForbiddenException('Only the church owner can link their own events.');
     }
-    await this.prisma.church_events.createMany({ data: [{ church_id: churchId, event_id: eventId }], skipDuplicates: true });
+    await this.prisma.$transaction([
+      this.prisma.church_events.createMany({ data: ids.map((event_id) => ({ church_id: churchId, event_id })), skipDuplicates: true }),
+      this.prisma.events.updateMany({ where: { id: { in: ids } }, data: { hidden_from_church: false } }),
+    ]);
     return OK;
+  }
+
+  /** Takes an event (or its whole series) off the church page. The event's host or the church owner may do it. */
+  async unlinkEvent(uid: string, churchId: string, eventId: string) {
+    const church = await this.prisma.churches.findUnique({ where: { id: churchId }, select: { claimed_by: true } });
+    if (!church) throw new NotFoundException('Church not found.');
+    const { ev, ids } = await this.eventScope(eventId);
+    if (ev.host_id !== uid && church.claimed_by !== uid) throw new ForbiddenException('Only the host or the church owner can do this.');
+    await this.prisma.$transaction([
+      this.prisma.church_events.deleteMany({ where: { church_id: churchId, event_id: { in: ids } } }),
+      // An owner's own events show on their page by default, so they need the flag to stay off it
+      ...(ev.host_id === church.claimed_by
+        ? [this.prisma.events.updateMany({ where: { id: { in: ids } }, data: { hidden_from_church: true } })]
+        : []),
+    ]);
+    return OK;
+  }
+
+  async eventChurchLinks(uid: string, eventId: string) {
+    const ev = await this.prisma.events.findUnique({ where: { id: eventId }, select: { host_id: true, hidden_from_church: true } });
+    if (!ev) throw new NotFoundException('Event not found.');
+    if (ev.host_id !== uid) throw new ForbiddenException('Only the host can do this.');
+    const [churches, links] = await Promise.all([
+      this.prisma.churches.findMany({ where: { claimed_by: uid }, select: { id: true, name: true, logo_url: true }, orderBy: { name: 'asc' } }),
+      this.prisma.church_events.findMany({ where: { event_id: eventId }, select: { church_id: true } }),
+    ]);
+    const linked = new Set(links.map((l) => l.church_id));
+    // The host owns each of these churches, so their event shows unless it was taken off
+    return { churches: churches.map((c) => ({ ...c, shown: linked.has(c.id) || !ev.hidden_from_church })) };
   }
 
   async isFollowing(uid: string, churchId: string) {

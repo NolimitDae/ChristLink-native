@@ -287,6 +287,21 @@ describe('Native features (e2e)', () => {
     await http.post(`/api/churches/${id}/events`).set(auth(ann)).send({ event_id: eventId }).expect(200);
     expect((await http.get(`/api/churches/${id}/events`).expect(200)).body).toEqual([eventId]);
 
+    // Take it off the page and back: host or church owner only; the host sees each church they run with its state
+    await http.get(`/api/events/${eventId}/church-links`).set(auth(cat)).expect(403);
+    expect((await http.get(`/api/events/${eventId}/church-links`).set(auth(ann)).expect(200)).body)
+      .toEqual({ churches: [{ id, name: `${churchName} Grace`, logo_url: null, shown: true }] });
+    await http.delete(`/api/churches/${id}/events/${eventId}`).set(auth(cat)).expect(403);
+    await http.delete(`/api/churches/${id}/events/${eventId}`).set(auth(ann)).expect(200);
+    expect((await http.get(`/api/churches/${id}/events`).expect(200)).body).toEqual([]);
+    expect((await http.get(`/api/events/${eventId}/church-links`).set(auth(ann)).expect(200)).body.churches[0].shown).toBe(false);
+    await http.post(`/api/churches/${id}/events`).set(auth(ann)).send({ event_id: eventId }).expect(200);
+    expect((await http.get(`/api/churches/${id}/events`).expect(200)).body).toEqual([eventId]);
+
+    // Logo and banner
+    const art = await http.patch(`/api/churches/${id}`).set(auth(ann)).send({ logo_url: 'https://files.example.com/l.png', banner_url: 'https://files.example.com/b.jpg' }).expect(200);
+    expect(art.body).toMatchObject({ logo_url: 'https://files.example.com/l.png', banner_url: 'https://files.example.com/b.jpg' });
+
     // Follow
     expect((await http.get(`/api/churches/${id}/follow`).set(auth(cat)).expect(200)).body).toEqual({ following: false });
     await http.post(`/api/churches/${id}/follow`).set(auth(cat)).expect(200, { following: true });

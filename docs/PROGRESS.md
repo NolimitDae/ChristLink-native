@@ -1184,3 +1184,12 @@ skeletons for seconds, and "Draft — pending legal review" on the terms.
   song; play two cards (the first stops); leave the screen while playing (stops); silent switch on; "Listen on" each
   app; profile song on your and someone else's profile; event song on create, edit, remove, and on a repeating event.
 
+## 2026-12-09 — Online links, church page links, church logo and banner
+- Changed: the online link is optional (FaceTime/phone calls) and can't point at a Christ Link page; editing an event
+  now clears fields the host emptied (they used to keep their old value, e.g. DW's self-link and "TBD" venue).
+  Church pages list linked events plus the owner's own events, minus ones taken off (`events.hidden_from_church`,
+  whole series at once; a series shows once). Hosts who run a church see "Church page · Link/Unlink" on their event
+  page. Church owners add a logo and a banner (Manage page); the banner tops the church page. Migration
+  `20261209000000_church_pages`. Routes: `DELETE /api/churches/:id/events/:eventId`, `GET /api/events/:id/church-links`.
+- Test: edit DW Bible Study, clear the online link, save (all dates) → "The host will share how to join", no "TBD";
+  on an event you host, Unlink → gone from the church page, Link → back; add a logo and banner to the church.

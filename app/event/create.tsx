@@ -24,7 +24,7 @@ import {
 import { confirmHostAdult } from '../../lib/features';
 import { LISTING_FEE_CENTS, listingFeeFromSales as feeFromSalesOn } from '../../lib/fees';
 import { haptic } from '../../lib/haptics';
-import type { Event } from '../../lib/types';
+import type { CreateEventPayload, Event } from '../../lib/types';
 import { EventCard } from '../../components/EventCard';
 import { cleanPoll } from '../../lib/polls';
 import { AppText, Button, EmptyState, LightBurst, Screen, Segmented, Skeleton, SkeletonGroup } from '../../components/ui';
@@ -38,6 +38,7 @@ import {
   STEPS,
   draftFromEvent,
   draftToPayload,
+  draftToUpdatePayload,
   draftToPreviewEvent,
   emptyDraft,
   repeatPayload,
@@ -209,7 +210,8 @@ export default function CreateEventScreen() {
     };
     let id = existing?.id ?? createdId.current;
     if (id) {
-      await updateEvent(id, payload, token);
+      // Editing: send null for fields the host emptied, or the server keeps the old value
+      await updateEvent(id, { ...payload, ...draftToUpdatePayload(draft) } as Partial<CreateEventPayload>, token);
     } else {
       const ev = await createEvent(payload, token);
       id = ev.id;

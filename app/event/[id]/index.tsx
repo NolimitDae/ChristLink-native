@@ -59,6 +59,7 @@ import { peekEvent } from '../../../lib/eventCache';
 import { SeriesDates } from '../../../components/event/SeriesDates';
 import { EventPolls } from '../../../components/event/EventPolls';
 import { SongCard } from '../../../components/music/SongCard';
+import { ChurchLinks } from '../../../components/event/ChurchLinks';
 import { useAttendance } from '../../../components/event/useAttendance';
 import { clearEventReminders, setupEventReminders } from '../../../components/event/reminders';
 import { LoadError } from '../../../components/LoadError';
@@ -450,9 +451,11 @@ export default function EventDetailScreen() {
   const online = event.format === 'online';
   const hybrid = event.format === 'hybrid';
   const placeSub = online
-    ? canSeePrivate && event.online_url
-      ? 'Tap to join'
-      : 'Link shared with guests'
+    ? canSeePrivate
+      ? event.online_url
+        ? 'Tap to join'
+        : 'The host will share how to join'
+      : 'Join details shared with guests'
     : [place, hybrid ? 'Also streaming online' : null].filter(Boolean).join(' · ') || eventFormatLabel(event.format);
   const canOpenPlace = online ? canSeePrivate && !!event.online_url : !!(event.venue_name || event.address || event.city || typeof event.lat === 'number');
 
@@ -699,6 +702,12 @@ export default function EventDetailScreen() {
         {!repost ? (
           <View style={s.section}>
             <EventPolls eventId={event.id} isHost={isHost} token={token} requireAuth={requireAuth} />
+          </View>
+        ) : null}
+
+        {isHost && !repost && event.status !== 'draft' ? (
+          <View style={s.section}>
+            <ChurchLinks eventId={event.id} repeating={!!event.series_id} />
           </View>
         ) : null}
 

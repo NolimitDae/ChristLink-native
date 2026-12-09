@@ -295,6 +295,24 @@ export async function linkEventToChurch(churchId: string, eventId: string): Prom
   await call('linkEventToChurch', `/api/churches/${id(churchId)}/events`, body({ event_id: eventId }));
 }
 
+/** Takes an event (all dates, if it repeats) off a church's page. */
+export async function unlinkEventFromChurch(churchId: string, eventId: string): Promise<void> {
+  await call('unlinkEventFromChurch', `/api/churches/${id(churchId)}/events/${id(eventId)}`, { method: 'DELETE' });
+}
+
+export interface EventChurchLink {
+  id: string;
+  name: string;
+  logo_url: string | null;
+  /** Whether the event shows on this church's page. */
+  shown: boolean;
+}
+
+/** For an event's host: the churches they run and whether the event shows on each page. */
+export async function getEventChurchLinks(eventId: string): Promise<EventChurchLink[]> {
+  return (await call<{ churches?: EventChurchLink[] } | null>('getEventChurchLinks', `/api/events/${id(eventId)}/church-links`))?.churches ?? [];
+}
+
 export async function isFollowingChurch(churchId: string): Promise<boolean> {
   return !!(await call<{ following?: boolean } | null>('isFollowingChurch', `/api/churches/${id(churchId)}/follow`))?.following;
 }

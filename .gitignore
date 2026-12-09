@@ -22,3 +22,6 @@ google-service-account.json
 # Website build (npm run web:build --output-dir dist-web) and local Redis snapshots
 dist-web/
 dump.rdb
+
+# Agent worktrees (local only)
+.claude/worktrees/

@@ -60,14 +60,21 @@ export const createEventSchema = z
     { message: 'City is required for in-person and hybrid events', path: ['city'] },
   )
   .refine(
-    data => {
-      if (data.format === 'online' || data.format === 'hybrid') {
-        return !!data.online_url;
-      }
-      return true;
-    },
-    { message: 'Online URL is required for online and hybrid events', path: ['online_url'] },
+    // The link is optional (FaceTime or phone calls have none), but it must not point back at Christ Link itself:
+    // guests would tap "Join" and land on the same event page.
+    data => !data.online_url || !isOwnSiteLink(data.online_url),
+    { message: 'Use the meeting or stream link (Zoom, Meet, YouTube…), not a Christ Link page. Leave it empty for FaceTime or phone calls.', path: ['online_url'] },
   );
+
+/** True for links to our own website (event pages, short links), which can't be a place to join an online event. */
+export function isOwnSiteLink(url: string): boolean {
+  try {
+    const host = new URL(url.trim()).hostname.toLowerCase();
+    return host === 'christlinksocial.com' || host.endsWith('.christlinksocial.com');
+  } catch {
+    return false;
+  }
+}
 
 export const communityPostSchema = z.object({
   content: z
