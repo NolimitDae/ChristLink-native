@@ -19,6 +19,7 @@ fs.writeFileSync(path.join(fontDir, 'Newsreader_700Bold.0123abcd.ttf'), 'unused 
 
 let api; // fake API receiving forwarded webhooks
 let apiHits = [];
+let walletHits = [];
 let web;
 let base;
 
@@ -27,6 +28,15 @@ before(async () => {
     let body = '';
     req.on('data', c => (body += c));
     req.on('end', () => {
+      if (req.url.includes('/wallet.pkpass')) {
+        walletHits.push(req.url);
+        if (req.url.includes('sig=bad0bad0bad0bad0')) {
+          res.writeHead(403, { 'Content-Type': 'application/json' });
+          return res.end('{"error":"This wallet link has expired. Please try again."}');
+        }
+        res.writeHead(200, { 'Content-Type': 'application/vnd.apple.pkpass', 'Content-Disposition': 'attachment; filename="christlink-ABC.pkpass"' });
+        return res.end('PKPASS');
+      }
       apiHits.push({ url: req.url, sig: req.headers['stripe-signature'], body });
       res.writeHead(200, { 'Content-Type': 'application/json' });
       res.end('{"received":true}');
@@ -185,4 +195,27 @@ test('event links: id or short code from the path, and a preview written into th
   assert.match(out, /og:url" content="https:\/\/christlinksocial.com\/e\/x-ffeabba5"/);
   // No cover: the brand image stays
   assert.match(withEventMeta(page, { name: 'A', cover_url: null }, 'u'), /og-image.png/);
+});
+
+test('wallet links: hand-off page, pass fetched from the API, bad links refused', async () => {
+  const id = '11111111-2222-4333-8444-555555555555';
+  const q = 'exp=1900000000&sig=n14OwgMKikF1dLF4hm9G_Zelw2syv-5IU4Q5LVHusg4';
+  const page = await request(`/wallet/rsvp/${id}?${q}`);
+  assert.equal(page.status, 200);
+  const html = await page.text();
+  assert.match(html, /Adding your RSVP/);
+  assert.ok(html.includes(`/wallet/rsvp/${id}.pkpass?${q}`));
+
+  const pass = await request(`/wallet/ticket/${id}.pkpass?${q}`);
+  assert.equal(pass.status, 200);
+  assert.equal(pass.headers.get('content-type'), 'application/vnd.apple.pkpass');
+  assert.match(pass.headers.get('content-disposition'), /christlink-ABC\.pkpass/);
+  assert.equal(await pass.text(), 'PKPASS');
+  assert.deepEqual(walletHits, [`/api/tickets/${id}/wallet.pkpass?${q}`]);
+
+  const expired = await request(`/wallet/ticket/${id}.pkpass?exp=1900000000&sig=bad0bad0bad0bad0`);
+  assert.equal(expired.status, 403);
+  assert.equal((await request(`/wallet/ticket/${id}?exp=soon&sig=x`)).status, 403);
+  assert.equal((await request(`/wallet/ticket/${id}.pkpass`)).status, 403);
+  assert.equal(walletHits.length, 2);
 });

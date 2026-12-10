@@ -8,6 +8,7 @@
  *   /.well-known/…             iOS universal links + Android App Links, generated from env
  *   POST /webhook              passed to the API, so the Stripe webhook URL of the old site keeps working
  *   /api/…                     404 JSON: the API lives on its own domain (EXPO_PUBLIC_API_BASE)
+ *   /wallet/(ticket|rsvp)/<id> Apple Wallet hand-off page; …/<id>.pkpass is the pass, fetched from the API (signed link)
  *
  * Env: PORT (Railway sets it), WEB_ROOT (default ./dist), EXPO_PUBLIC_API_BASE (preconnect hint), API_ORIGIN (e.g. the API's Railway URL; enables /webhook),
  * APPLE_TEAM_ID, IOS_BUNDLE_ID, ANDROID_PACKAGE, ANDROID_SHA256_FINGERPRINTS (comma-separated),
@@ -257,6 +258,67 @@ function json(res, status, value, extra = {}) {
   res.end(body);
 }
 
+const WALLET_PATH = /^\/wallet\/(ticket|rsvp)\/([0-9a-f-]{36})(\.pkpass)?$/i;
+
+/** The signed query the API issued (exp = unix seconds, sig = base64url HMAC), or null when it isn't one. */
+function walletQuery(url) {
+  const exp = url.searchParams.get('exp') || '';
+  const sig = url.searchParams.get('sig') || '';
+  return /^\d{9,11}$/.test(exp) && /^[A-Za-z0-9_-]{16,128}$/.test(sig) ? `exp=${exp}&sig=${sig}` : null;
+}
+
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+
+/**
+ * Opened in the app's in-app browser: it starts the .pkpass download straight away, so iOS shows its "Add to Apple
+ * Wallet" card over this page, and says how to get back once the pass is added.
+ */
+function sendWalletPage(res, kind, id, query) {
+  const pass = `/wallet/${kind}/${id}.pkpass?${query}`;
+  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>Add to Apple Wallet · Christ Link Social</title>
+<style>
+:root{color-scheme:dark}
+body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#0E0C0A;color:#F0EBE0;
+font:17px/1.45 -apple-system,BlinkMacSystemFont,"Instrument Sans",system-ui,sans-serif;text-align:center}
+main{max-width:340px;padding:24px}
+h1{font:600 28px/1.2 "Newsreader",Georgia,serif;margin:0 0 10px}
+p{margin:0 0 22px;color:#B9B2A4}
+a.btn{display:inline-block;min-height:44px;padding:12px 22px;border-radius:999px;background:#C9A84C;color:#14110C;font-weight:600;text-decoration:none}
+</style></head><body><main>
+<h1>Adding your ${kind === 'rsvp' ? 'RSVP' : 'ticket'}</h1>
+<p>Tap <strong>Add</strong> on the Wallet card. When it's in your Wallet, tap <strong>Done</strong> to go back to Christ Link.</p>
+<a class="btn" href="${esc(pass)}">Add to Apple Wallet</a>
+</main><script>setTimeout(function(){location.href=${JSON.stringify(pass)}},150)</script></body></html>`;
+  res.writeHead(200, { ...SECURITY_HEADERS, 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+  res.end(html);
+}
+
+/** The pass itself, from the API's signed route; the signature is checked there. */
+async function sendWalletPass(req, res, kind, id, query) {
+  const api = API_ORIGIN || PUBLIC_API;
+  if (!api) return json(res, 404, { error: 'Not found' });
+  try {
+    const upstream = await fetch(`${api}/api/${kind === 'rsvp' ? 'rsvps' : 'tickets'}/${id}/wallet.pkpass?${query}`, { signal: AbortSignal.timeout(20_000) });
+    const body = Buffer.from(await upstream.arrayBuffer());
+    if (!upstream.ok) {
+      res.writeHead(upstream.status, { ...SECURITY_HEADERS, 'Content-Type': upstream.headers.get('content-type') || 'application/json', 'Cache-Control': 'no-store' });
+      return res.end(body);
+    }
+    res.writeHead(200, {
+      'Content-Type': 'application/vnd.apple.pkpass',
+      'Content-Disposition': upstream.headers.get('content-disposition') || 'attachment; filename="christlink.pkpass"',
+      'Content-Length': String(body.length),
+      'Cache-Control': 'no-store',
+    });
+    res.end(req.method === 'HEAD' ? undefined : body);
+  } catch (err) {
+    console.error('wallet pass fetch failed', String(err));
+    json(res, 502, { error: 'Apple Wallet is unavailable right now. Please try again.' });
+  }
+}
+
 async function forwardWebhook(req, res, urlPath) {
   if (!API_ORIGIN) return json(res, 404, { error: 'Not found' });
   const chunks = [];
@@ -308,6 +370,15 @@ export function handler(req, res) {
     return doc ? json(res, 200, doc, { 'Cache-Control': 'public, max-age=3600' }) : json(res, 404, { error: 'Not found' });
   }
   if (p === '/api' || p.startsWith('/api/')) return json(res, 404, { error: 'The API moved; update the app.' });
+
+  const wallet = WALLET_PATH.exec(p);
+  if (wallet) {
+    const query = walletQuery(url);
+    if (!query) return json(res, 403, { error: 'This wallet link has expired. Please try again from your ticket.' });
+    const kind = wallet[1].toLowerCase();
+    const id = wallet[2].toLowerCase();
+    return wallet[3] ? void sendWalletPass(req, res, kind, id, query) : sendWalletPage(res, kind, id, query);
+  }
 
   const file = fileFor(p);
   if (file) return send(req, res, 200, file, p);

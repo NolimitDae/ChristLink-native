@@ -190,6 +190,14 @@ describe('Payments, tickets, refunds, check-in, wallet (e2e)', () => {
 
   it('attendance is host only', async () => {
     await http.get(`/api/events/${eventId}/attendance`).set(as('host')).expect(200, { total: 2, checked_in: 2, capacity: 100 });
+    // Sales (spreadsheet export) carry each ticket's check-in time, flat
+    const sales = await http.get(`/api/events/${eventId}/sales`).set(as('host')).expect(200);
+    const confirmed = sales.body.tickets.filter((x: { status: string }) => x.status === 'confirmed');
+    expect(confirmed.length).toBeGreaterThanOrEqual(2);
+    for (const sold of confirmed) {
+      expect(sold.checked_in_at).toEqual(expect.any(String));
+      expect(sold).not.toHaveProperty('ticket_checkins');
+    }
     await http.get(`/api/events/${eventId}/attendance`).set(as('stranger')).expect(403, { error: 'Not your event.' });
   });
 
@@ -517,6 +525,16 @@ describe('Payments, tickets, refunds, check-in, wallet (e2e)', () => {
       await http.get(`${url.pathname}?exp=${url.searchParams.get('exp')}&sig=bad`).expect(403);
       await http.get(`${url.pathname}?exp=${Number(url.searchParams.get('exp')) + 1}&sig=${url.searchParams.get('sig')}`).expect(403);
 
+      // Production: the link is the website's hand-off page, carrying the same signature
+      process.env.WALLET_LINK_BASE = 'https://christlinksocial.com/';
+      try {
+        const site = new URL((await http.get(`/api/tickets/${ticketId}/wallet-link`).set(as('buyer')).expect(200)).body.url);
+        expect(`${site.origin}${site.pathname}`).toBe(`https://christlinksocial.com/wallet/ticket/${ticketId}`);
+        expect(site.searchParams.get('sig')).toMatch(/^[A-Za-z0-9_-]{16,}$/);
+      } finally {
+        delete process.env.WALLET_LINK_BASE;
+      }
+
       // A self-signed P12 stands in for Apple's certificate
       const keys = forge.pki.rsa.generateKeyPair(1024);
       const cert = forge.pki.createCertificate();
@@ -538,9 +556,23 @@ describe('Payments, tickets, refunds, check-in, wallet (e2e)', () => {
         }).expect(200);
         expect(res.headers['content-type']).toBe('application/vnd.apple.pkpass');
         const zip = await JSZip.loadAsync(res.body);
-        expect(Object.keys(zip.files).sort()).toEqual(['icon.png', 'icon@2x.png', 'logo.png', 'logo@2x.png', 'manifest.json', 'pass.json', 'signature']);
+        // No cover photo here: brand logo and icon, plain warm black with gold labels
+        expect(Object.keys(zip.files).sort()).toEqual(
+          ['icon.png', 'icon@2x.png', 'icon@3x.png', 'logo.png', 'logo@2x.png', 'logo@3x.png', 'manifest.json', 'pass.json', 'signature'],
+        );
+        expect((await zip.file('logo@2x.png').async('nodebuffer')).length).toBeGreaterThan(500);
         const pass = JSON.parse(await zip.file('pass.json').async('string'));
-        expect(pass).toMatchObject({ serialNumber: ticketId, description: 'Worship Night', eventTicket: { primaryFields: [{ value: 'Worship Night' }] } });
+        expect(pass).toMatchObject({
+          serialNumber: ticketId,
+          description: 'Ticket: Worship Night',
+          logoText: 'Christ Link Social',
+          backgroundColor: 'rgb(14, 12, 10)',
+          eventTicket: { headerFields: [{ key: 'admission' }], primaryFields: [{ value: 'Worship Night' }] },
+        });
+        // The date is an ISO time Wallet shows in the phone's own time zone
+        const date = pass.eventTicket.secondaryFields[0];
+        expect(date).toMatchObject({ key: 'date', dateStyle: 'PKDateStyleMedium', timeStyle: 'PKDateStyleShort' });
+        expect(Number.isNaN(Date.parse(date.value))).toBe(false);
 
         // RSVP passes: owner only, own signed path (a ticket's signature doesn't open it), QR the scanner reads as an RSVP
         const rsvp = await prisma.rsvps.create({ data: { event_id: eventId, user_id: users.buyer.id } });

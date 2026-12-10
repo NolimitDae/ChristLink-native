@@ -7,12 +7,15 @@ import appConfig from '../../config/app.config';
 import { isUuid, JsonError } from './json-error';
 import { piShortCode } from './tickets.service';
 import { parseServiceAccount, saveUrl, upsertPass } from './google-wallet';
+import { fetchCover, passArt } from './pass-art';
+import { WALLET_BRAND_PNG_BASE64 } from './wallet-brand';
 
 const LINK_TTL_SECONDS = 600;
-const TRANSPARENT_PNG = Buffer.from(
-  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
-  'base64',
+const BRAND_FILES: Record<string, Buffer> = Object.fromEntries(
+  Object.entries(WALLET_BRAND_PNG_BASE64).map(([name, b64]) => [name, Buffer.from(b64, 'base64')]),
 );
+/** Without a cover photo: the app's warm black with gold labels. */
+const PLAIN = { backgroundColor: 'rgb(14, 12, 10)', labelColor: 'rgb(201, 168, 76)' };
 
 /** HMAC over ticket id + expiry (prefixed so it can never double as another token signed with JWT_SECRET). */
 export function walletSignature(ticketId: string, exp: number, secret = appConfig().auth.jwt_secret ?? '') {
@@ -72,13 +75,45 @@ interface PassData {
   typeName: string;
   quantity: number;
   email: string;
-  events: { name: string; start_date: Date | null; end_date: Date | null; venue_name: string | null; city: string | null; state: string | null } | null;
+  /** The guest's name on the pass, when their profile has one. */
+  holder: string | null;
+  events: {
+    name: string;
+    start_date: Date | null;
+    end_date: Date | null;
+    venue_name: string | null;
+    city: string | null;
+    state: string | null;
+    cover_url: string | null;
+    image_url: string | null;
+    is_repost: boolean;
+    organizer_name: string | null;
+    profiles: { full_name: string | null } | null;
+  } | null;
 }
 
-const EVENT_FIELDS = { name: true, start_date: true, end_date: true, venue_name: true, city: true, state: true } as const;
+const EVENT_FIELDS = {
+  name: true,
+  start_date: true,
+  end_date: true,
+  venue_name: true,
+  city: true,
+  state: true,
+  cover_url: true,
+  image_url: true,
+  is_repost: true,
+  organizer_name: true,
+  profiles: { select: { full_name: true } },
+} as const;
 /** Signed-link subject: tickets keep their old form so links already issued stay valid. */
 const linkKey = (kind: PassKind, id: string) => (kind === 'rsvp' ? `rsvp:${id}` : id);
 const notFound = (kind: PassKind) => new NotFoundException(kind === 'rsvp' ? 'RSVP not found or cancelled.' : 'Ticket not found or not confirmed.');
+
+/** WALLET_LINK_BASE, e.g. https://christlinksocial.com (https only, no trailing slash), or null. */
+export function walletLinkBase(env: NodeJS.ProcessEnv = process.env): string | null {
+  const v = (env.WALLET_LINK_BASE || '').trim().replace(/\/+$/, '');
+  return /^https:\/\/[a-z0-9.-]+$/i.test(v) ? v : null;
+}
 
 /** Apple Wallet .pkpass, same pass.json, files and signature as server.js. */
 @Injectable()
@@ -91,7 +126,7 @@ export class WalletService {
     if (!isUuid(id)) return null;
     const owner = userId ? { user_id: userId } : {};
     if (kind === 'rsvp') {
-      const r = await this.prisma.rsvps.findFirst({ where: { id, status: 'confirmed', ...owner }, include: { events: { select: EVENT_FIELDS } } });
+      const r = await this.prisma.rsvps.findFirst({ where: { id, status: 'confirmed', ...owner }, include: { events: { select: EVENT_FIELDS }, profiles: { select: { full_name: true } } } });
       if (!r) return null;
       return {
         id: r.id,
@@ -101,12 +136,13 @@ export class WalletService {
         typeName: 'RSVP',
         quantity: 1,
         email: '',
+        holder: r.profiles?.full_name?.trim() || null,
         events: r.events,
       };
     }
     const t = await this.prisma.tickets.findFirst({
       where: { id, status: 'confirmed', ...owner },
-      include: { events: { select: EVENT_FIELDS }, ticket_types: { select: { name: true } } },
+      include: { events: { select: EVENT_FIELDS }, ticket_types: { select: { name: true } }, profiles: { select: { full_name: true } } },
     });
     if (!t) return null;
     const shortCode = piShortCode(t);
@@ -118,6 +154,7 @@ export class WalletService {
       typeName: t.ticket_types?.name || 'General Admission',
       quantity: t.quantity || 1,
       email: t.buyer_email || '',
+      holder: t.profiles?.full_name?.trim() || null,
       events: t.events,
     };
   }
@@ -126,8 +163,13 @@ export class WalletService {
   async link(ticketId: string, userId: string, baseUrl: string, kind: PassKind = 'ticket') {
     if (!(await this.findPass(kind, ticketId, userId))) throw notFound(kind);
     const exp = Math.floor(Date.now() / 1000) + LINK_TTL_SECONDS;
+    const query = `exp=${exp}&sig=${walletSignature(linkKey(kind, ticketId), exp)}`;
+    // On production the link is the website's hand-off page (christlinksocial.com/wallet/…, web/server.mjs), so people
+    // never see the API's address; without WALLET_LINK_BASE (staging, tests) it's the API's own signed route.
+    const site = walletLinkBase();
+    if (site) return { url: `${site}/wallet/${kind}/${ticketId}?${query}` };
     const path = kind === 'rsvp' ? 'rsvps' : 'tickets';
-    return { url: `${baseUrl}/api/${path}/${ticketId}/wallet.pkpass?exp=${exp}&sig=${walletSignature(linkKey(kind, ticketId), exp)}` };
+    return { url: `${baseUrl}/api/${path}/${ticketId}/wallet.pkpass?${query}` };
   }
 
   /** "Add to Google Wallet": creates the event class + ticket object, then returns the save link. Owner only. */
@@ -191,46 +233,57 @@ export class WalletService {
       const isRsvp = kind === 'rsvp';
       const eventName = ev.name || 'Christ Link Event';
       const venueName = ev.venue_name || (ev.city ? `${ev.city}${ev.state ? ', ' + ev.state : ''}` : 'See event details');
-      const startDate = ev.start_date ? new Date(ev.start_date) : new Date();
-      const fmtDate = startDate.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+      const host = (ev.is_repost ? ev.organizer_name : ev.profiles?.full_name)?.trim() || null;
+      const admission = isRsvp ? 'RSVP · Free' : ticket.quantity > 1 ? `${ticket.quantity} × ${ticket.typeName}` : ticket.typeName;
       const barcode = {
         message: ticket.qr,
         format: 'PKBarcodeFormatQR',
         messageEncoding: 'iso-8859-1',
         altText: shortCode,
       };
+
+      // Design B: the event's own photo and color; without one, the app's warm black and gold
+      const cover = await fetchCover(ev.cover_url || ev.image_url, appConfig().r2.public_url);
+      const art = cover ? await passArt(cover) : null;
+      const colors = art
+        ? { foregroundColor: 'rgb(255, 255, 255)', backgroundColor: art.backgroundColor, labelColor: 'rgb(236, 226, 206)' }
+        : { foregroundColor: 'rgb(240, 235, 224)', ...PLAIN };
+
       const passJson = {
         formatVersion: 1,
         passTypeIdentifier: passTypeId,
         serialNumber: ticket.id,
         teamIdentifier: teamId,
-        organizationName: 'Christ Link',
-        description: eventName,
-        logoText: 'Christ Link',
-        foregroundColor: 'rgb(240, 235, 224)',
-        backgroundColor: 'rgb(10, 10, 15)',
-        labelColor: 'rgb(201, 168, 76)',
-        relevantDate: startDate.toISOString(),
+        organizationName: 'Christ Link Social',
+        description: `${isRsvp ? 'RSVP' : 'Ticket'}: ${eventName}`,
+        logoText: 'Christ Link Social',
+        ...colors,
+        ...(ev.start_date ? { relevantDate: new Date(ev.start_date).toISOString() } : {}),
         barcode,
         barcodes: [barcode],
         eventTicket: {
+          headerFields: [{ key: 'admission', label: 'ADMISSION', value: admission }],
           primaryFields: [{ key: 'event', label: 'EVENT', value: eventName }],
+          // An ISO date with styles: Wallet shows it in the phone's own time zone
           secondaryFields: [
-            { key: 'date', label: 'DATE', value: fmtDate },
-            isRsvp ? { key: 'qty', label: 'ADMISSION', value: 'RSVP · Free' } : { key: 'qty', label: 'TICKETS', value: String(ticket.quantity) },
+            ev.start_date
+              ? { key: 'date', label: 'DATE', value: new Date(ev.start_date).toISOString(), dateStyle: 'PKDateStyleMedium', timeStyle: 'PKDateStyleShort' }
+              : { key: 'date', label: 'DATE', value: 'To be announced' },
           ],
           auxiliaryFields: [
             { key: 'venue', label: 'LOCATION', value: venueName },
-            { key: 'type', label: 'TYPE', value: ticket.typeName },
+            ...(ticket.holder ? [{ key: 'guest', label: 'GUEST', value: ticket.holder, textAlignment: 'PKTextAlignmentRight' }] : []),
           ],
           backFields: [
-            { key: 'ticketid', label: isRsvp ? 'RSVP ID' : 'Ticket ID', value: ticket.id },
+            ...(host ? [{ key: 'host', label: 'Hosted by', value: host }] : []),
+            ...(isRsvp ? [] : [{ key: 'type', label: 'Ticket type', value: ticket.typeName }, { key: 'qty', label: 'Tickets', value: String(ticket.quantity) }]),
             { key: 'code', label: 'Confirmation', value: shortCode },
-            ...(isRsvp ? [] : [{ key: 'email', label: 'Registered To', value: ticket.email }]),
+            { key: 'ticketid', label: isRsvp ? 'RSVP ID' : 'Ticket ID', value: ticket.id },
+            ...(isRsvp || !ticket.email ? [] : [{ key: 'email', label: 'Registered to', value: ticket.email }]),
             {
               key: 'terms',
               label: 'Terms',
-              value: `This ${isRsvp ? 'RSVP' : 'ticket'} is non-transferable. Present QR code at entry. Issued by Christ Link.`,
+              value: `This ${isRsvp ? 'RSVP' : 'ticket'} is non-transferable. Show the QR code at the door. Issued by Christ Link Social.`,
             },
           ],
         },
@@ -238,10 +291,8 @@ export class WalletService {
 
       const files: Record<string, Buffer> = {
         'pass.json': Buffer.from(JSON.stringify(passJson)),
-        'icon.png': TRANSPARENT_PNG,
-        'icon@2x.png': TRANSPARENT_PNG,
-        'logo.png': TRANSPARENT_PNG,
-        'logo@2x.png': TRANSPARENT_PNG,
+        ...BRAND_FILES,
+        ...(art?.files ?? {}),
       };
       const zip = new JSZip();
       const manifest: Record<string, string> = {};

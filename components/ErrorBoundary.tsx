@@ -4,6 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import * as Sentry from '@sentry/react-native';
 import { COLORS } from '../lib/constants';
 import { logger } from '../lib/logger';
+import { componentPath } from '../lib/errorPath';
 
 const C = COLORS.dark;
 
@@ -16,15 +17,17 @@ interface Props {
 interface State {
   hasError: boolean;
   error: Error | null;
+  /** First screens in the component stack: where it broke, for the support line below. */
+  where: string | null;
 }
 
 export class ErrorBoundary extends React.Component<Props, State> {
   constructor(props: Props) {
     super(props);
-    this.state = { hasError: false, error: null };
+    this.state = { hasError: false, error: null, where: null };
   }
 
-  static getDerivedStateFromError(error: Error): State {
+  static getDerivedStateFromError(error: Error): Partial<State> {
     return { hasError: true, error };
   }
 
@@ -35,11 +38,12 @@ export class ErrorBoundary extends React.Component<Props, State> {
       componentStack: info.componentStack ?? undefined,
     });
     Sentry.captureException(error, { extra: { componentStack: info.componentStack } });
+    this.setState({ where: componentPath(info.componentStack) });
     this.props.onError?.(error, info);
   }
 
   handleReset = () => {
-    this.setState({ hasError: false, error: null });
+    this.setState({ hasError: false, error: null, where: null });
   };
 
   render() {
@@ -62,6 +66,13 @@ export class ErrorBoundary extends React.Component<Props, State> {
           <TouchableOpacity style={styles.button} onPress={this.handleReset} activeOpacity={0.8}>
             <Text style={styles.buttonText}>Try Again</Text>
           </TouchableOpacity>
+          {/* Small print for support: a screenshot of this says what broke (no personal data, just code names) */}
+          {this.state.error ? (
+            <Text style={styles.details} selectable>
+              {`${this.state.error.name}: ${this.state.error.message}`.slice(0, 300)}
+              {this.state.where ? `\nin ${this.state.where}` : ''}
+            </Text>
+          ) : null}
         </View>
       );
     }
@@ -100,6 +111,14 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     paddingVertical: 14,
     paddingHorizontal: 32,
+  },
+  details: {
+    color: C.muted,
+    fontSize: 11,
+    lineHeight: 16,
+    textAlign: 'center',
+    marginTop: 28,
+    opacity: 0.8,
   },
   buttonText: {
     color: '#000000',

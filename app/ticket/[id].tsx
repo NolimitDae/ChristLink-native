@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import * as WebBrowser from 'expo-web-browser';
 import { Linking, Platform, ScrollView, View } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -162,7 +163,7 @@ export default function TicketScreen() {
     if (!ticket || !token || walletBusy) return;
     setWalletBusy(true);
     try {
-      // Signed short-lived URL: Safari hands the .pkpass to Wallet without needing our bearer token.
+      // Signed short-lived URL: the browser hands the .pkpass to Wallet without needing our bearer token.
       const ios = Platform.OS === 'ios';
       const { url } = await (isRsvp
         ? ios
@@ -171,7 +172,12 @@ export default function TicketScreen() {
         : ios
           ? getWalletLink(ticket.id, token)
           : getGoogleWalletLink(ticket.id, token));
-      await Linking.openURL(url);
+      if (ios) {
+        // In-app browser: iOS shows its "Add to Apple Wallet" card over Christ Link, and Done brings you back
+        await WebBrowser.openBrowserAsync(url, { controlsColor: t.c.gold, dismissButtonStyle: 'done' });
+      } else {
+        await Linking.openURL(url);
+      }
     } catch (err) {
       const name = Platform.OS === 'ios' ? 'Apple Wallet' : 'Google Wallet';
       showToast(

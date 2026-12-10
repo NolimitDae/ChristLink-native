@@ -416,20 +416,23 @@ export class EventsService {
         where: { event_id: id },
         orderBy: { created_at: 'desc' },
         select: { id: true, quantity: true, unit_price_cents: true, total_charged_cents: true, platform_fee_cents: true,
-          host_receives_cents: true, status: true, confirmed_at: true, created_at: true, buyer_email: true, code: true,
-          ticket_type_id: true, user_id: true, ticket_types: { select: { name: true } }, profiles: profileSelect },
+          host_receives_cents: true, discount_cents: true, status: true, confirmed_at: true, created_at: true, buyer_email: true, code: true,
+          ticket_type_id: true, user_id: true, ticket_types: { select: { name: true } }, profiles: profileSelect,
+          ticket_checkins: { select: { checked_in_at: true } } },
       }),
       this.prisma.rsvps.findMany({
         where: { event_id: id, status: 'confirmed' },
         orderBy: { created_at: 'desc' },
-        select: { id: true, created_at: true, user_id: true, profiles: profileSelect },
+        select: { id: true, created_at: true, user_id: true, code: true, checked_in_at: true, profiles: profileSelect },
       }),
     ]);
+    // Check-in time flat on each ticket, like RSVPs (spreadsheet export, lib/exportSheet.ts)
+    const tickets = ticketRows.map(({ ticket_checkins, ...t }) => ({ ...t, checked_in_at: ticket_checkins?.checked_in_at ?? null }));
     const confirmed = ticketRows.filter((t) => t.status === 'confirmed');
     const sum = (f: (t: (typeof confirmed)[number]) => number) => confirmed.reduce((s, t) => s + f(t), 0);
     return {
       event: ev,
-      tickets: ticketRows,
+      tickets,
       rsvps: rsvpRows,
       summary: {
         totalTicketsSold: sum((t) => t.quantity || 1),
