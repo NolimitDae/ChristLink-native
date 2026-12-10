@@ -190,6 +190,14 @@ describe('Payments, tickets, refunds, check-in, wallet (e2e)', () => {
 
   it('attendance is host only', async () => {
     await http.get(`/api/events/${eventId}/attendance`).set(as('host')).expect(200, { total: 2, checked_in: 2, capacity: 100 });
+    // Sales (spreadsheet export) carry each ticket's check-in time, flat
+    const sales = await http.get(`/api/events/${eventId}/sales`).set(as('host')).expect(200);
+    const confirmed = sales.body.tickets.filter((x: { status: string }) => x.status === 'confirmed');
+    expect(confirmed.length).toBeGreaterThanOrEqual(2);
+    for (const sold of confirmed) {
+      expect(sold.checked_in_at).toEqual(expect.any(String));
+      expect(sold).not.toHaveProperty('ticket_checkins');
+    }
     await http.get(`/api/events/${eventId}/attendance`).set(as('stranger')).expect(403, { error: 'Not your event.' });
   });
 

@@ -200,7 +200,7 @@ describe('Events, RSVP and forum (e2e)', () => {
     expect(sales.body).toMatchObject({
       event: { id: eventId, name: 'Worship Night', host_id: users.host.id, is_paid: false },
       tickets: [],
-      rsvps: [{ user_id: users.friend.id, profiles: { full_name: 'User friend', email: expect.any(String) } }],
+      rsvps: [{ user_id: users.friend.id, code: expect.stringMatching(/^[A-Z0-9]{8}$/), checked_in_at: null, profiles: { full_name: 'User friend', email: expect.any(String) } }],
       summary: { totalTicketsSold: 0, totalRsvps: 1, grossRevenue: 0, platformFees: 0, hostEarnings: 0 },
     });
 

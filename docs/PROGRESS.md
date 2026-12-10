@@ -1238,3 +1238,13 @@ skeletons for seconds, and "Draft — pending legal review" on the terms.
   Link and Done comes back. A fully native sheet would need a native module and a new build.
 - **Test:** add an RSVP and a ticket to Wallet from an event with a cover and one without; check the time, the guest
   name, the logo, and that the address shown is christlinksocial.com.
+
+## 2026-12-10 — Hosts export RSVPs and sales to a spreadsheet; error screen details
+- **Export:** Sales screen → "Export to a spreadsheet" → Ticket sales or RSVPs. A CSV (Numbers, Excel, Google Sheets)
+  built from the sales data the screen already loads (`lib/exportSheet.ts`; formula-looking text is defused), written to
+  the cache and shared with the share sheet (`lib/shareFile.ts`: expo-file-system + expo-sharing, both already in builds
+  3 and 5 — the runtime stays 283eba48…); the website downloads it (`lib/shareFile.web.ts`). The sales API now adds
+  `checked_in_at` to tickets (flat, from ticket_checkins), `code`/`checked_in_at` to RSVPs and `discount_cents`.
+- **Error screen:** "Something went wrong" now shows the error and the components it broke in, in small print
+  (`lib/errorPath.ts`), so a screenshot names the cause. Production is rolled back to update 0ee8084e (republished as
+  c7110fc7) after a crash on the owner's phone that the other phone doesn't show; cause still unknown.

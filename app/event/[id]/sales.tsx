@@ -25,6 +25,9 @@ import {
 } from '../../../components/ui';
 import { BuyerRow, RefundRequestRow, RsvpRow } from '../../../components/host/SalesRows';
 import { errorMessage } from '../../../components/host/errors';
+import { ActionMenu } from '../../../components/community/ActionMenu';
+import { rsvpCsv, salesCsv, sheetFileName } from '../../../lib/exportSheet';
+import { shareCsv } from '../../../lib/shareFile';
 
 type ListTab = 'buyers' | 'rsvps' | 'refunds';
 
@@ -46,6 +49,7 @@ export default function EventSalesScreen() {
   const [tab, setTab] = useState<ListTab>('buyers');
   const [busyId, setBusyId] = useState<string | null>(null);
   const [chartW, setChartW] = useState(0);
+  const [exportOpen, setExportOpen] = useState(false);
 
   const load = useCallback(async () => {
     if (!token || !id) {
@@ -63,6 +67,17 @@ export default function EventSalesScreen() {
   useEffect(() => {
     load();
   }, [load]);
+
+  const exportSheet = async (kind: 'sales' | 'rsvps') => {
+    if (!data) return;
+    try {
+      const csv = kind === 'sales' ? salesCsv(data.tickets) : rsvpCsv(data.rsvps);
+      await shareCsv(sheetFileName(data.event.name, kind), csv, kind === 'sales' ? 'Ticket sales' : 'RSVPs');
+      haptic.success();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Couldn’t export the sheet', 'error');
+    }
+  };
 
   const onRefresh = async () => {
     setRefreshing(true);
@@ -206,6 +221,28 @@ export default function EventSalesScreen() {
         </Card>
 
         <Button title="Check guests in" icon="qr-code-outline" fullWidth onPress={() => router.push(`/host/scan?eventId=${ev.id}`)} style={{ marginTop: t.space.md }} />
+        {data.tickets.length > 0 || data.rsvps.length > 0 ? (
+          <Button
+            title="Export to a spreadsheet"
+            icon="download-outline"
+            variant="secondary"
+            fullWidth
+            onPress={() => setExportOpen(true)}
+            accessibilityHint="Saves your guest list or sales as a sheet for Numbers, Excel or Google Sheets"
+            style={{ marginTop: t.space.sm }}
+          />
+        ) : null}
+        <ActionMenu
+          visible={exportOpen}
+          onClose={() => setExportOpen(false)}
+          title="Export to a spreadsheet"
+          actions={[
+            ...(data.tickets.length > 0
+              ? [{ label: `Ticket sales (${data.tickets.length})`, icon: 'ticket-outline' as const, onPress: () => exportSheet('sales') }]
+              : []),
+            ...(data.rsvps.length > 0 ? [{ label: `RSVPs (${data.rsvps.length})`, icon: 'people-outline' as const, onPress: () => exportSheet('rsvps') }] : []),
+          ]}
+        />
 
         <Segmented
           style={{ marginTop: t.space.lg }}
