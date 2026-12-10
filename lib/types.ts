@@ -379,6 +379,12 @@ export interface IdentityStatus {
 }
 
 // ── Native features (churches, prayers, serve, settings, reports) ───────────
+/** A church's giving page; opens in the browser, the church collects the gift (App Store 3.2.2). */
+export interface GivingLink {
+  label: string;
+  url: string;
+}
+
 export interface Church {
   id: string;
   name: string;
@@ -396,6 +402,8 @@ export interface Church {
   photos: string[];
   logo_url?: string | null;
   banner_url?: string | null;
+  /** Where to give (the church's own giving pages); shown only once the church is verified. */
+  giving_links?: GivingLink[];
   about?: string | null;
   verified: boolean;
   claimed_by?: string | null;

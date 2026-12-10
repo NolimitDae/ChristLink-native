@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Image, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { Image, Linking, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { shareLink } from '../../lib/share';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -153,6 +153,12 @@ export default function ChurchScreen() {
     WebBrowser.openBrowserAsync(url, { controlsColor: t.c.gold }).catch(() => showToast('Couldn’t open that link', 'error'));
   };
 
+  // Giving opens in Safari, outside the app: the church collects the gift (App Store 3.2.2)
+  const openGiving = (url: string) => {
+    Linking.openURL(url).catch(() => showToast('Couldn’t open that link', 'error'));
+  };
+  const giving = church.verified || canManage ? church.giving_links ?? [] : [];
+
   const share = () => {
     setMoreOpen(false);
     shareLink(`${church.name} on Christ Link Social`, shareUrl).catch(() => undefined);
@@ -274,6 +280,29 @@ export default function ChurchScreen() {
 
           <Leaders leaders={church.leaders} />
 
+          {giving.length > 0 ? (
+            <Section title="Give">
+              <View style={{ gap: 10 }}>
+                {giving.map(g => (
+                  <Button
+                    key={g.url}
+                    title={g.label}
+                    icon="open-outline"
+                    variant="secondary"
+                    onPress={() => openGiving(g.url)}
+                    accessibilityHint={`Opens ${hostOf(g.url)} in your browser`}
+                    fullWidth
+                  />
+                ))}
+              </View>
+              <AppText variant="caption" tone="muted">
+                {church.verified
+                  ? 'Giving opens on the church’s own site. Christ Link doesn’t handle or take a cut of gifts.'
+                  : 'Only you can see these until your church is verified.'}
+              </AppText>
+            </Section>
+          ) : null}
+
           {church.about ? (
             <Section title="About">
               <AppText variant="body" tone="muted">
@@ -344,3 +373,11 @@ const styles = StyleSheet.create({
   actions: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   homeBadge: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 48, borderWidth: 1 },
 });
+
+function hostOf(url: string): string {
+  try {
+    return new URL(url).hostname.replace(/^www\./, '');
+  } catch {
+    return 'the giving page';
+  }
+}

@@ -99,6 +99,7 @@ model churches {
   photos                                 String[]                  @default([])
   logo_url                               String?
   banner_url                             String?
+  giving_links                           Json                      @default("[]")
   about                                  String?
   verified                               Boolean                   @default(false)
   claimed_by                             String?                   @db.Uuid

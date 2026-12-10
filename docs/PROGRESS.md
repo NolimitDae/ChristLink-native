@@ -1211,3 +1211,14 @@ skeletons for seconds, and "Draft — pending legal review" on the terms.
 - **Waiting on purpose:** the user chose to hold the photos/songs OTA for build 3 until App Review approves 1.0.
   After approval: merge the branch (wording fix), then `eas update --channel production` from code whose iOS runtime is
   283eba48…. Next build: mention Community post photos in the photo permission text (app.json, native change).
+
+## 2026-12-10 — Church giving links
+- **Changed:** church owners add up to 3 giving links (Manage page → Giving: address + optional name; known services
+  like Tithe.ly, Pushpay, PayPal are named automatically). The church page shows a "Give" section that opens each link
+  in Safari (`Linking.openURL`, not the in-app browser): the church collects the gift, so App Store 3.2.2 is met.
+  Migration `20261211000000_church_giving` (`churches.giving_links JSONB`). Server rules (`churches/giving.ts`): https
+  only, not christlinksocial.com, owner/admin only, dropped when a member lists a church (`as_member`), and hidden
+  from everyone but the owner and admins until the church is verified (no giving in a church's name by a stranger).
+- **Not shipped to phones yet:** JS-only (runtime 283eba48…); goes out with the photos/songs OTA after App Review.
+- **Test:** add a Tithe.ly link to a verified church, open it from the church page, check an unverified church's
+  owner sees "Only you can see these…" and a signed-out visitor sees nothing.
