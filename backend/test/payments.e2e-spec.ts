@@ -548,9 +548,23 @@ describe('Payments, tickets, refunds, check-in, wallet (e2e)', () => {
         }).expect(200);
         expect(res.headers['content-type']).toBe('application/vnd.apple.pkpass');
         const zip = await JSZip.loadAsync(res.body);
-        expect(Object.keys(zip.files).sort()).toEqual(['icon.png', 'icon@2x.png', 'logo.png', 'logo@2x.png', 'manifest.json', 'pass.json', 'signature']);
+        // No cover photo here: brand logo and icon, plain warm black with gold labels
+        expect(Object.keys(zip.files).sort()).toEqual(
+          ['icon.png', 'icon@2x.png', 'icon@3x.png', 'logo.png', 'logo@2x.png', 'logo@3x.png', 'manifest.json', 'pass.json', 'signature'],
+        );
+        expect((await zip.file('logo@2x.png').async('nodebuffer')).length).toBeGreaterThan(500);
         const pass = JSON.parse(await zip.file('pass.json').async('string'));
-        expect(pass).toMatchObject({ serialNumber: ticketId, description: 'Worship Night', eventTicket: { primaryFields: [{ value: 'Worship Night' }] } });
+        expect(pass).toMatchObject({
+          serialNumber: ticketId,
+          description: 'Ticket: Worship Night',
+          logoText: 'Christ Link Social',
+          backgroundColor: 'rgb(14, 12, 10)',
+          eventTicket: { headerFields: [{ key: 'admission' }], primaryFields: [{ value: 'Worship Night' }] },
+        });
+        // The date is an ISO time Wallet shows in the phone's own time zone
+        const date = pass.eventTicket.secondaryFields[0];
+        expect(date).toMatchObject({ key: 'date', dateStyle: 'PKDateStyleMedium', timeStyle: 'PKDateStyleShort' });
+        expect(Number.isNaN(Date.parse(date.value))).toBe(false);
 
         // RSVP passes: owner only, own signed path (a ticket's signature doesn't open it), QR the scanner reads as an RSVP
         const rsvp = await prisma.rsvps.create({ data: { event_id: eventId, user_id: users.buyer.id } });
