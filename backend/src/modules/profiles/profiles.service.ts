@@ -5,6 +5,7 @@ import { parseDataUrl, StorageService } from '../storage/storage.service';
 import { AuthUser } from '../../common/auth.decorators';
 import { AUTHOR_SELECT, isUuid, prismaCode, sanitizeText } from '../community/text';
 import { assertAllowed } from '../../common/content-filter';
+import { parseSong } from '../music/song';
 
 /** server.js PATCH /api/profile whitelist (role, identity_verified, email stay server-only). */
 const TEXT_FIELDS = [
@@ -17,7 +18,7 @@ const PUBLIC_SELECT = {
   id: true, full_name: true, avatar_url: true, avatar_color: true, avatar_ring_color: true, banner_url: true,
   bio: true, city: true, role: true, created_at: true, instagram_url: true, facebook_url: true, tiktok_url: true,
   bible_verse: true, bible_verse_reference: true, bible_version: true, hot_takes: true, hobbies: true,
-  connect_tags: true, prayer_request: true, testimony: true, prayer_supporters: true,
+  connect_tags: true, prayer_request: true, testimony: true, prayer_supporters: true, song: true,
 } as const;
 
 const LIST_SELECT = { ...AUTHOR_SELECT, city: true, role: true } as const;
@@ -35,6 +36,9 @@ export function pickProfileUpdates(body: Record<string, unknown>) {
   if (body?.connect_tags !== undefined) {
     updates.connect_tags = Array.isArray(body.connect_tags) ? body.connect_tags.filter((t) => typeof t === 'string') : [];
   }
+  // Profile song: an object (checked in music/song.ts) or null to remove it
+  const song = parseSong(body?.song);
+  if (song !== undefined) updates.song = song;
   assertAllowed(updates.full_name, updates.bio, updates.city, updates.hot_takes, updates.hobbies, updates.prayer_request, updates.testimony);
   return updates;
 }

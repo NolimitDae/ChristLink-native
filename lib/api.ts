@@ -25,6 +25,8 @@ import type {
   RefundRequest,
   RSVP,
   ServerPriceBreakdown,
+  Song,
+  SongResult,
   Ticket,
   TicketType,
   TicketVerifyResult,
@@ -565,9 +567,22 @@ export async function getCommunityPosts(accessToken?: string, signal?: AbortSign
   return { posts: (res.posts ?? []).map(normalizePost) };
 }
 
-export async function createCommunityPost(content: string, accessToken: string): Promise<CommunityPost> {
-  const res = await apiFetch<RawPost & { post?: RawPost }>('/api/community-posts', json({ content, body: content }), accessToken);
+/** `image_url` comes from uploadPostImage; text may be empty when a photo or song is attached. */
+export async function createCommunityPost(
+  content: string,
+  accessToken: string,
+  extra: { image_url?: string; song?: Song | null } = {},
+): Promise<CommunityPost> {
+  const body: Record<string, unknown> = { content, body: content };
+  if (extra.image_url) body.image_url = extra.image_url;
+  if (extra.song) body.song = extra.song;
+  const res = await apiFetch<RawPost & { post?: RawPost }>('/api/community-posts', json(body), accessToken);
   return normalizePost(res.post ?? res);
+}
+
+/** Stores one Community post photo (a base64 data URL, max 5 MB); returns its public URL for createCommunityPost. */
+export function uploadPostImage(dataUrl: string, accessToken: string): Promise<{ url: string }> {
+  return apiFetch('/api/upload-post-image', json({ dataUrl }), accessToken);
 }
 
 export function deleteCommunityPost(postId: string, accessToken: string): Promise<unknown> {
@@ -658,6 +673,13 @@ export async function getNotifications(accessToken: string): Promise<AppNotifica
 
 export function markAllNotificationsRead(accessToken: string): Promise<unknown> {
   return apiFetch('/api/notifications/read-all', { method: 'POST' }, accessToken);
+}
+
+// ── Music ────────────────────────────────────────────────────
+/** Song search (Apple's catalog through the API, signed in). Fewer than 2 characters returns nothing. */
+export async function searchSongs(query: string, accessToken: string, signal?: AbortSignal): Promise<SongResult[]> {
+  const res = await apiFetch<{ results?: SongResult[] }>(`/api/music/search?q=${encodeURIComponent(query.trim())}`, {}, accessToken, signal);
+  return res.results ?? [];
 }
 
 // ── Uploads ──────────────────────────────────────────────────

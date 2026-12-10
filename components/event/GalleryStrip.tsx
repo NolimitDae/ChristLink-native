@@ -30,7 +30,8 @@ export function GalleryStrip({ urls }: { urls: string[] }) {
   );
 }
 
-function GalleryViewer({ urls, index, onClose }: { urls: string[]; index: number | null; onClose: () => void }) {
+/** Full-screen photo pager; `index` null keeps it closed. Also used for Community post photos. */
+export function GalleryViewer({ urls, index, onClose }: { urls: string[]; index: number | null; onClose: () => void }) {
   const t = useTheme();
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
@@ -63,9 +64,13 @@ function GalleryViewer({ urls, index, onClose }: { urls: string[]; index: number
           />
         ) : null}
         <View style={[styles.viewerTop, { top: insets.top + 8 }]}>
-          <AppText variant="callout" color={t.c.onImage}>
-            {page + 1} / {urls.length}
-          </AppText>
+          {urls.length > 1 ? (
+            <AppText variant="callout" color={t.c.onImage}>
+              {page + 1} / {urls.length}
+            </AppText>
+          ) : (
+            <View />
+          )}
           <IconButton icon="close" label="Close photos" tone="glass" onPress={onClose} />
         </View>
       </View>

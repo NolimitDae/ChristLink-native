@@ -25,6 +25,7 @@ import { ReportsModule } from './modules/reports/reports.module';
 import { ChurchesModule } from './modules/churches/churches.module';
 import { ServeModule } from './modules/serve/serve.module';
 import { WaitlistModule } from './modules/waitlist/waitlist.module';
+import { MusicModule } from './modules/music/music.module';
 
 @Module({
   imports: [
@@ -59,6 +60,7 @@ import { WaitlistModule } from './modules/waitlist/waitlist.module';
     ServeModule,
     WaitlistModule,
     PollsModule,
+    MusicModule,
   ],
   controllers: [HealthController],
   providers: [

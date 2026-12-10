@@ -19,8 +19,14 @@ export class CommunityController {
 
   @Post('community-posts')
   @HttpCode(200)
-  create(@CurrentUser('id') userId: string, @Body() b: BodyText) {
-    return this.community.createPost(userId, b?.body);
+  create(@CurrentUser('id') userId: string, @Body() b: BodyText & { image_url?: unknown; song?: unknown }) {
+    return this.community.createPost(userId, b?.body, b?.image_url, b?.song);
+  }
+
+  @Post('upload-post-image')
+  @HttpCode(200)
+  uploadImage(@CurrentUser('id') userId: string, @Body() b: { dataUrl?: unknown }) {
+    return this.community.uploadImage(userId, b?.dataUrl);
   }
 
   @Patch('community-posts/:id/type')

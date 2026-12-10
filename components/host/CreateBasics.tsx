@@ -5,7 +5,9 @@ import { makeStyles, useTheme } from '../../contexts/ThemeContext';
 import { useToast } from '../../contexts/ToastContext';
 import { uploadEventImage } from '../../lib/api';
 import { AGE_GROUPS, EVENT_TYPES } from '../../lib/constants';
-import { AppText, Chip, Field, IconButton, ListRow } from '../ui';
+import { AppText, Button, Chip, Field, IconButton, ListRow } from '../ui';
+import { SongCard } from '../music/SongCard';
+import { SongPicker } from '../music/SongPicker';
 import { errorMessage } from './errors';
 import type { StepProps } from './eventDraft';
 import { pickImage } from './pickImage';
@@ -45,6 +47,7 @@ export function CreateBasics({ draft, update, errors, token, editing }: StepProp
   const { showToast } = useToast();
   const [coverBusy, setCoverBusy] = useState(false);
   const [galleryBusy, setGalleryBusy] = useState(false);
+  const [pickingSong, setPickingSong] = useState(false);
 
   const addCover = async () => {
     try {
@@ -162,6 +165,20 @@ export function CreateBasics({ draft, update, errors, token, editing }: StepProp
             </Pressable>
           ) : null}
         </ScrollView>
+      </View>
+
+      <View style={{ gap: 8 }}>
+        <Label hint="Guests can play a short snippet on the event page.">Song</Label>
+        {draft.song ? <SongCard song={draft.song} playKey="event-draft" onRemove={() => update({ song: null })} /> : null}
+        <Button
+          title={draft.song ? 'Change song or start' : 'Choose a song'}
+          icon="musical-notes-outline"
+          variant="secondary"
+          size="sm"
+          onPress={() => setPickingSong(true)}
+          style={{ alignSelf: 'flex-start' }}
+        />
+        <SongPicker visible={pickingSong} onClose={() => setPickingSong(false)} onDone={song => update({ song })} initial={draft.song} title="Event song" />
       </View>
 
       <View style={s.group}>

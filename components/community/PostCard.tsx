@@ -10,6 +10,8 @@ import { Avatar } from '../Avatar';
 import { AppText, Card, IconButton } from '../ui';
 import { POST_TYPE_LABEL, isShareable } from './postTypes';
 import { RepliesThread } from './RepliesThread';
+import { PostPhoto } from './PostPhoto';
+import { SongCard } from '../music/SongCard';
 import { AppIcon } from '../icons/AppIcon';
 
 const DOUBLE_TAP_MS = 280;
@@ -109,16 +111,27 @@ export const PostCard = memo(function PostCard({ post, onAmen, onMenu, onShare, 
           <IconButton icon="ellipsis-horizontal" label="Post options" tone="plain" size={34} color={t.c.textMuted} onPress={() => onMenu(post)} />
         </View>
 
-        <Pressable onPress={onBodyPress} accessibilityLabel={post.content} accessibilityHint="Double tap quickly to say Amen">
-          <AppText variant="body" style={{ marginTop: t.space.sm }}>
-            {post.content}
-          </AppText>
+        {/* Photo and song sit outside the double-tap area so their own buttons stay reachable (VoiceOver too) */}
+        <View>
+          {post.content ? (
+            <Pressable onPress={onBodyPress} accessibilityLabel={post.content} accessibilityHint="Double tap quickly to say Amen">
+              <AppText variant="body" style={{ marginTop: t.space.sm }}>
+                {post.content}
+              </AppText>
+            </Pressable>
+          ) : null}
+          {post.image_url ? (
+            <View style={{ marginTop: t.space.sm }}>
+              <PostPhoto uri={post.image_url} label={post.content ? `Photo: ${post.content.slice(0, 80)}` : `Photo from ${name}`} />
+            </View>
+          ) : null}
+          {post.song ? <SongCard song={post.song} playKey={`post:${post.id}`} style={{ marginTop: t.space.sm }} /> : null}
           <Animated.View pointerEvents="none" style={[s.popWrap, { opacity: popOpacity }]} importantForAccessibility="no-hide-descendants">
             <Animated.View style={[s.popBadge, { transform: [{ scale: pop }] }]}>
               <AppIcon name="pray" size={40} color={t.c.gold} />
             </Animated.View>
           </Animated.View>
-        </Pressable>
+        </View>
 
         <View style={s.actions}>
           <Pressable
@@ -148,7 +161,7 @@ export const PostCard = memo(function PostCard({ post, onAmen, onMenu, onShare, 
               {post.reply_count > 0 ? `${post.reply_count} ${post.reply_count === 1 ? 'reply' : 'replies'}` : 'Reply'}
             </AppText>
           </Pressable>
-          {isShareable(post.post_type) ? (
+          {isShareable(post.post_type) && post.content ? (
             <Pressable onPress={() => onShare(post)} accessibilityRole="button" accessibilityLabel="Share testimony" style={s.action}>
               <Ionicons name="share-outline" size={18} color={t.c.textMuted} />
               <AppText variant="caption" tone="muted">

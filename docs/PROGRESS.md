@@ -1149,6 +1149,41 @@ skeletons for seconds, and "Draft — pending legal review" on the terms.
 - Test: RSVP to a free event from one account → Tickets → open the pass; as host, scan it (Valid RSVP), scan again
   (Already checked in), type the code; the check-in counter goes up.
 
+## 2026-12-10 — One photo on Community posts
+- Changed: the Community composer has a photo button (library, max 5 MB) with a removable thumbnail; the photo uploads
+  through new `POST /api/upload-post-image` (R2 `posts/<user>/`, WebP like other images) and its URL is saved on the
+  post (migration `20261210000000_post_images`: `community_posts.image_url`). The server only accepts the author's
+  own upload URL (`isOwnUpload` in storage.service). A post may be photo-only (text empty); text, when present, still
+  goes through the content filter and kindness check. Post cards show the photo rounded at its own shape (clamped
+  4:5 to 1.91:1); tap opens it full screen (the event gallery viewer). Reporting a post covers its photo.
+- Not finished: there is no separate post detail screen (the card with its replies is the detail); editing a post
+  can't add/remove its photo; the old website doesn't show post photos.
+- Test: post with photo + text, photo only, text only; remove the photo before posting; tap a photo in the feed;
+  a very tall and a very wide photo; an iPhone HEIC photo.
+
+## 2026-12-10 — Songs on posts, profiles and events (needs a new native build: expo-audio)
+- Changed: `GET /api/music/search?q=` (signed in) proxies Apple's iTunes Search API: trimmed results, 600 px artwork,
+  30 s preview, Apple link; 6 h cache, 6 s timeout, per-IP limit, and at most 18 uncached Apple calls a minute
+  server-wide (Apple allows about 20 per IP). A song `{ title, artist, artwork_url, preview_url, apple_url, start_ms }`
+  can be set on a Community post (composer), the profile (Edit profile → Profile song) and an event (Create/Edit
+  event → Basics → Song); migration `20261210010000_songs` adds `song jsonb` to `community_posts`, `profiles`,
+  `events`. The server keeps only those keys, Apple hosts only (apple.com / mzstatic.com on a dot boundary), start
+  0–25 s, text through the word filter; `null` removes it. Repeating-event dates and duplicated events copy the song.
+- App: `SongCard` (cover, title, artist, play/pause, "Listen on" → Apple Music, Spotify, YouTube Music, YouTube) on
+  post cards, both profile screens and the event page. `SongPicker` sheet: search (350 ms debounce, skeleton rows),
+  tap to hear, drag the start scrubber (gold band = the ~15 s that plays; VoiceOver adjusts in 1 s steps), Done.
+  `lib/songPlayer.ts` is the one shared player: one snippet at a time, never autoplays, fades out after 15 s, stops
+  when the screen loses focus or the app leaves the foreground. It plays with the silent switch on (only ever after
+  a tap, like a music app) and pauses other audio while it plays. expo-audio is loaded on first play (`import()`),
+  so it is a separate 38 KB chunk on the website; the website's main script grew about 17 KB.
+- expo-audio plugin: no microphone string, no RECORD_AUDIO (already blocked), no background audio; it adds
+  MODIFY_AUDIO_SETTINGS on Android. Post photo/song now sit outside the double-tap-to-Amen area so VoiceOver reaches them.
+- Not finished: no autoplay or "now playing" bar by design; a post's song can't be changed after posting; the old
+  website doesn't show songs; Apple Music previews need the device's region to have the song (search uses the US store).
+- Test (new iOS/Android build, then also the website): search a song, preview, move the start, Done; post with only a
+  song; play two cards (the first stops); leave the screen while playing (stops); silent switch on; "Listen on" each
+  app; profile song on your and someone else's profile; event song on create, edit, remove, and on a repeating event.
+
 ## 2026-12-09 — Online links, church page links, church logo and banner
 - Changed: the online link is optional (FaceTime/phone calls) and can't point at a Christ Link page; editing an event
   now clears fields the host emptied (they used to keep their old value, e.g. DW's self-link and "TBD" venue).

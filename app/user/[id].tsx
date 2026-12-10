@@ -29,6 +29,7 @@ import { ProfileHero } from '../../components/profile/ProfileHero';
 import { StatsRow } from '../../components/profile/StatsRow';
 import { PinnedPrayerCard, ProfileVerseCard } from '../../components/profile/VerseCard';
 import { ProfileDetails } from '../../components/profile/ProfileDetails';
+import { SongCard } from '../../components/music/SongCard';
 import { PrayerCard } from '../../components/community/PrayerCard';
 
 export default function PublicProfileScreen() {
@@ -242,6 +243,8 @@ export default function PublicProfileScreen() {
             },
           ]}
         />
+
+        {profile.song ? <SongCard song={profile.song} playKey={`profile:${profile.id}`} style={{ marginHorizontal: t.space.md }} /> : null}
 
         {profile.bible_verse ? (
           <ProfileVerseCard

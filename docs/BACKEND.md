@@ -50,8 +50,9 @@ Environments: `production` (untouched until the switch) and `staging` (what the 
 
 ## Files (Cloudflare R2; replaces Supabase Storage)
 Upload routes keep server.js's shape (`{ dataUrl }` → `{ url }`, max 5 MB): `/api/upload-avatar`, `/api/upload-banner`,
-`/api/upload-event-image`, `/api/upload-forum-image`. Public files go to `R2_BUCKET` under `avatars/`, `banners/`,
-`events/`, `forum/` and are served from `R2_PUBLIC_URL`. ID documents go under `private/id-docs/` and are only
+`/api/upload-event-image`, `/api/upload-forum-image`, `/api/upload-post-image`. Public files go to `R2_BUCKET` under
+`avatars/`, `banners/`, `events/`, `forum/`, `posts/` and are served from `R2_PUBLIC_URL`. A Community post's
+`image_url` must be the author's own `posts/<userId>/` upload (`isOwnUpload`). ID documents go under `private/id-docs/` and are only
 readable through a 5-minute signed URL from `GET /api/admin/verifications/:userId/id-doc`.
 shortcut: uploads pass through the API as data URLs (5 MB cap) to keep the web-compatible shape; move to presigned
 direct uploads if video or larger files are added.
@@ -84,6 +85,7 @@ Response shapes equal what the Supabase RPC / table query returned (see the SQL 
 | prayFor | `POST /api/prayers/:id/pray` → `{ count }`; the author gets a `prayer_prayed` push (one per prayer per 6 h; later taps update the same unread row: "3 people prayed for you") |
 | markPrayerAnswered | `POST /api/prayers/:id/answer { testimony }` → `{ post_id }` |
 | setPostType | `PATCH /api/community-posts/:id/type { type }` |
+| searchSongs | `GET /api/music/search?q=` (signed in) → `{ results: [{ id, title, artist, album, artwork_url, preview_url, apple_url, preview_ms }] }`; proxies Apple's iTunes Search API (6 h cache, at most 18 uncached calls a minute server-wide). A `song` `{ title, artist, artwork_url, preview_url, apple_url, start_ms }` (Apple hosts only, start 0–25000 ms; `null` removes it) is accepted on `POST /api/community-posts`, `PATCH /api/profile` and event create/edit, and returned with them (modules/music/song.ts) |
 | reportContent | `POST /api/reports { target_type, target_id, reason, details }` (duplicate = 200) |
 | blockUser / unblockUser / getBlockedIds | `POST /api/blocks { user_id }`, `DELETE /api/blocks/:userId`, `GET /api/blocks` → `string[]` |
 | getReportQueue / resolveReport | `GET /api/admin/reports`, `POST /api/admin/reports/:id/resolve { action }` (admin) |

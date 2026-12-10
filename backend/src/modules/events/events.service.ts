@@ -18,6 +18,7 @@ import {
 } from './event-helpers';
 import { applyToUpcoming, createSeries, parseRepeat, seriesSummary, syncDraftSeries, topUpSeries } from './series';
 import { assertAllowed } from '../../common/content-filter';
+import { parseSong } from '../music/song';
 
 type Body = Record<string, unknown>;
 type EventRow = Record<string, unknown> & { id: string; lat: number | null; lng: number | null };
@@ -45,6 +46,7 @@ export function pickEventFields(body: Body, keys: string[]): Record<string, unkn
       out[k] = v;
     } else if (DATE_FIELDS.includes(k)) out[k] = toDate(v, k);
     else if (k === 'max_capacity') out[k] = toInt(v, k);
+    else if (k === 'song') out[k] = parseSong(v);
   }
   assertAllowed(out.name, out.description, out.venue_name, out.tags);
   return out;
@@ -52,7 +54,7 @@ export function pickEventFields(body: Body, keys: string[]): Record<string, unkn
 
 const PATCH_FIELDS = ['name', 'description', 'event_type', 'age_group', 'format', 'denomination', 'tags', 'start_date',
   'end_date', 'sales_cutoff', 'venue_name', 'address', 'city', 'state', 'zip', 'online_url', 'max_capacity',
-  'gallery_urls', 'forum_enabled', 'cover_url'];
+  'gallery_urls', 'forum_enabled', 'cover_url', 'song'];
 
 @Injectable()
 export class EventsService {
@@ -319,6 +321,7 @@ export class EventsService {
         data: {
           ...rest,
           tags: rest.tags ?? undefined,
+          song: rest.song ?? Prisma.DbNull,
           name: `${ev.name} (Copy)`,
           status: 'draft',
           listing_fee_paid: false,
