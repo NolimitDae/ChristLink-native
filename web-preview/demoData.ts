@@ -130,7 +130,7 @@ export const CHURCHES: Row[] = [
     state: 'GA', zip: '30308', lat: 33.7713, lng: -84.3857,
     service_times: [{ day: 0, time: '09:00', label: 'First service' }, { day: 0, time: '11:00', label: 'Second service' }],
     livestream_url: 'https://www.youtube.com', website_url: 'https://christlinksocial.com', leaders: [{ name: 'Pastor James Cole', title: 'Lead Pastor' }, { name: 'Maya Cole', title: 'Worship' }],
-    photos: [U('photo-1438232992991-995b7058bbb3')], about: 'A church for the city. Sundays at 9 and 11, with kids church at both services.', verified: true,
+    photos: [U('photo-1438232992991-995b7058bbb3')], about: 'A church for the city. Sundays at 9 and 11, with kids church at both services.', verified: true, giving_links: [{ label: 'Tithes and offerings', url: 'https://tithe.ly' }, { label: 'Building fund', url: 'https://www.paypal.com/donate' }],
     claimed_by: people.hope.id, created_at: day(-300),
   },
   {

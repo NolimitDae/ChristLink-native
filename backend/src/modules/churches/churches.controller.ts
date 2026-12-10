@@ -24,6 +24,8 @@ export class ChurchDto {
   @IsOptional() @IsString() @MaxLength(1000) logo_url?: string | null;
   @IsOptional() @IsString() @MaxLength(1000) banner_url?: string | null;
   @IsOptional() @IsString() @MaxLength(5000) about?: string | null;
+  // Owner or admin only; checked and cleaned by parseGivingLinks
+  @IsOptional() @IsArray() giving_links?: object[];
   // Admin only (churches_guard): ignored for everyone else
   @IsOptional() @IsBoolean() verified?: boolean;
   @IsOptional() @IsBoolean() hidden?: boolean;

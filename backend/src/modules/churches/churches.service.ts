@@ -6,6 +6,7 @@ import { isAdmin, OK } from '../reports/is-admin';
 import type { ChurchDto } from './churches.controller';
 import { RecurringInput, recurringOut, toRecurringData } from './recurring';
 import { assertAllowed } from '../../common/content-filter';
+import { parseGivingLinks } from './giving';
 
 export const VISIT_WINDOW_DAYS = 60;
 
@@ -42,20 +43,29 @@ export class ChurchesService {
     return admin;
   }
 
+  /** Giving links show only on verified churches (and to the owner and admins), so nobody can collect gifts in a church's name. */
+  private async withGiving<T extends { verified: boolean; claimed_by: string | null; giving_links: unknown }>(uid: string | undefined, rows: T[]) {
+    if (rows.every((c) => c.verified || c.claimed_by === uid)) return rows;
+    if (await isAdmin(this.prisma, uid)) return rows;
+    return rows.map((c) => (c.verified || c.claimed_by === uid ? c : { ...c, giving_links: [] }));
+  }
+
   async search(uid: string | undefined, q: string, limit: number) {
     const term = q.trim().replace(/[%_\\,()]/g, '');
     const match = term
       ? { OR: [{ name: { contains: term, mode: 'insensitive' as const } }, { city: { contains: term, mode: 'insensitive' as const } }] }
       : {};
-    return this.prisma.churches.findMany({
+    const rows = await this.prisma.churches.findMany({
       where: { AND: [await this.visible(uid), match] },
       orderBy: [{ verified: 'desc' }, { name: 'asc' }],
       take: limit,
     });
+    return this.withGiving(uid, rows);
   }
 
   async get(uid: string | undefined, id: string) {
-    return this.prisma.churches.findFirst({ where: { AND: [{ id }, await this.visible(uid)] } });
+    const c = await this.prisma.churches.findFirst({ where: { AND: [{ id }, await this.visible(uid)] } });
+    return c ? (await this.withGiving(uid, [c]))[0] : null;
   }
 
   mine(uid: string) {
@@ -70,7 +80,10 @@ export class ChurchesService {
   async create(uid: string, b: ChurchDto) {
     if (!b.name) throw new BadRequestException('Church name is required.');
     assertAllowed(b.name, (b as { description?: unknown }).description);
-    const { verified, hidden, as_member: asMember, ...fields } = b;
+    const { verified, hidden, as_member: asMember, giving_links: givingInput, ...fields } = b;
+    // A member listing a church they don't run can't add where to give
+    const giving = asMember || givingInput === undefined ? undefined : parseGivingLinks(givingInput);
+    if (giving) assertAllowed(...giving.map((g) => g.label));
     if (asMember) {
       if (!fields.city?.trim()) throw new BadRequestException('City is required.');
       const existing = await this.prisma.churches.findFirst({
@@ -86,6 +99,7 @@ export class ChurchesService {
     return this.prisma.churches.create({
       data: {
         ...fields,
+        ...(giving ? { giving_links: giving as unknown as Prisma.InputJsonValue } : {}),
         name: fields.name.trim(),
         created_by: uid,
         claimed_by: admin || asMember ? null : uid,
@@ -99,10 +113,17 @@ export class ChurchesService {
   async update(uid: string, id: string, b: ChurchDto) {
     const admin = await this.assertManager(uid, id);
     assertAllowed(b.name, (b as { description?: unknown }).description);
-    const { verified, hidden, ...fields } = b;
+    const { verified, hidden, giving_links: givingInput, ...fields } = b;
+    const giving = givingInput === undefined ? undefined : parseGivingLinks(givingInput);
+    if (giving) assertAllowed(...giving.map((g) => g.label));
     return this.prisma.churches.update({
       where: { id },
-      data: { ...fields, name: fields.name?.trim(), ...(admin ? { verified, hidden } : {}) },
+      data: {
+        ...fields,
+        ...(giving ? { giving_links: giving as unknown as Prisma.InputJsonValue } : {}),
+        name: fields.name?.trim(),
+        ...(admin ? { verified, hidden } : {}),
+      },
     });
   }
 

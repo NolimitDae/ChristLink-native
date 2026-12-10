@@ -164,7 +164,7 @@ export default function ChurchEditScreen() {
               </Card>
             ) : null}
             {session.access_token ? <ChurchImagesEditor church={church} token={session.access_token} /> : null}
-            <ChurchForm initial={church} submitLabel="Save changes" onSubmit={save} />
+            <ChurchForm initial={church} submitLabel="Save changes" giving onSubmit={save} />
             <View style={[styles.divider, { backgroundColor: t.c.goldHairline }]} />
             <RecurringManager churchId={church.id} />
           </>,

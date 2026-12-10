@@ -241,7 +241,7 @@ export function EditProfileSheet({
             <SongCard song={form.song} playKey="profile-edit" onRemove={() => setForm(f => ({ ...f, song: null }))} />
           ) : null}
           <Button
-            title={form.song ? 'Change song or start' : 'Choose a song'}
+            title={form.song ? 'Change song' : 'Choose a song'}
             icon="musical-notes-outline"
             variant="secondary"
             size="sm"

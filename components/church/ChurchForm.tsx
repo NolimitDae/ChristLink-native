@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useTheme } from '../../contexts/ThemeContext';
 import { WEEKDAYS } from '../../lib/recurrence';
+import { MAX_GIVING_LINKS, toGivingLinks } from '../../lib/giving';
 import type { Church } from '../../lib/types';
 import { AppText, Button, Chip, Field, IconButton } from '../ui';
 import { TimeField } from './TimeField';
@@ -18,6 +19,7 @@ export interface ChurchFormValues {
   livestream_url: string;
   service_times: { day: number; time: string; label?: string }[];
   leaders: { name: string; title?: string }[];
+  giving_links: { label: string; url: string }[];
 }
 
 export function valuesFromChurch(c?: Partial<Church> | null): ChurchFormValues {
@@ -33,6 +35,7 @@ export function valuesFromChurch(c?: Partial<Church> | null): ChurchFormValues {
     livestream_url: c?.livestream_url ?? '',
     service_times: c?.service_times ?? [],
     leaders: c?.leaders ?? [],
+    giving_links: c?.giving_links ?? [],
   };
 }
 
@@ -56,6 +59,7 @@ export function toChurchPatch(v: ChurchFormValues): Partial<Church> & { name: st
     livestream_url: cleanUrl(v.livestream_url),
     service_times: v.service_times.map(s => ({ day: s.day, time: s.time, ...(s.label?.trim() ? { label: s.label.trim() } : {}) })),
     leaders: v.leaders.filter(l => l.name.trim()).map(l => ({ name: l.name.trim(), ...(l.title?.trim() ? { title: l.title.trim() } : {}) })),
+    giving_links: toGivingLinks(v.giving_links),
   };
 }
 
@@ -120,6 +124,55 @@ function LeadersEditor({ value, onChange }: { value: ChurchFormValues['leaders']
   );
 }
 
+function GivingEditor({ value, onChange }: { value: ChurchFormValues['giving_links']; onChange: (v: ChurchFormValues['giving_links']) => void }) {
+  const t = useTheme();
+  const update = (i: number, patch: Partial<ChurchFormValues['giving_links'][number]>) =>
+    onChange(value.map((g, j) => (j === i ? { ...g, ...patch } : g)));
+  return (
+    <View style={{ gap: t.space.sm }}>
+      <AppText variant="caption" tone="muted">
+        Links to your own giving page (Tithe.ly, Pushpay, your website…). They open in the browser; gifts go straight to your church. Visitors see them once your church is verified.
+      </AppText>
+      {value.map((g, i) => (
+        <View key={i} style={[styles.block, { backgroundColor: t.c.surface2, borderColor: t.c.border, borderRadius: t.radius.lg }]}>
+          <View style={styles.blockHead}>
+            <AppText variant="caption" tone="muted" style={{ flex: 1 }}>
+              Giving link {i + 1}
+            </AppText>
+            <IconButton icon="trash-outline" label={`Remove giving link ${i + 1}`} size={34} tone="plain" color={t.c.danger} onPress={() => onChange(value.filter((_, j) => j !== i))} />
+          </View>
+          <Field
+            value={g.url}
+            onChangeText={url => update(i, { url })}
+            placeholder="tithe.ly/give/yourchurch"
+            autoCapitalize="none"
+            autoCorrect={false}
+            keyboardType="url"
+            accessibilityLabel={`Giving link ${i + 1} address`}
+          />
+          <Field
+            value={g.label}
+            onChangeText={label => update(i, { label })}
+            placeholder="Name (e.g. Tithes and offerings)"
+            maxLength={40}
+            accessibilityLabel={`Giving link ${i + 1} name`}
+          />
+        </View>
+      ))}
+      {value.length < MAX_GIVING_LINKS ? (
+        <Button
+          title="Add a giving link"
+          icon="add"
+          variant="secondary"
+          size="sm"
+          onPress={() => onChange([...value, { label: '', url: '' }])}
+          style={{ alignSelf: 'flex-start' }}
+        />
+      ) : null}
+    </View>
+  );
+}
+
 function Group({ title, children }: { title: string; children: React.ReactNode }) {
   const t = useTheme();
   return (
@@ -135,10 +188,12 @@ function Group({ title, children }: { title: string; children: React.ReactNode }
 interface ChurchFormProps {
   initial?: Partial<Church> | null;
   submitLabel: string;
+  /** The owner editing their own church: shows the Giving group. */
+  giving?: boolean;
   onSubmit: (values: ChurchFormValues) => Promise<void>;
 }
 
-export function ChurchForm({ initial, submitLabel, onSubmit }: ChurchFormProps) {
+export function ChurchForm({ initial, submitLabel, giving, onSubmit }: ChurchFormProps) {
   const t = useTheme();
   const [v, setV] = useState<ChurchFormValues>(() => valuesFromChurch(initial));
   const [busy, setBusy] = useState(false);
@@ -184,6 +239,11 @@ export function ChurchForm({ initial, submitLabel, onSubmit }: ChurchFormProps) 
       <Group title="Leaders">
         <LeadersEditor value={v.leaders} onChange={set('leaders')} />
       </Group>
+      {giving ? (
+        <Group title="Giving">
+          <GivingEditor value={v.giving_links} onChange={set('giving_links')} />
+        </Group>
+      ) : null}
       <Button title={submitLabel} onPress={submit} loading={busy} fullWidth size="lg" />
     </View>
   );

@@ -1203,3 +1203,22 @@ skeletons for seconds, and "Draft — pending legal review" on the terms.
   can reach build 3 by an over-the-air update. Build 4 was built with expo-audio, so it has a different runtime and
   won't receive OTAs published from this code.
 - **Test:** add a song to a post, your profile and an event; tap "Listen on" and pick each platform.
+- **Later the same day:** the photos/songs OTA to build 3 was followed by a "Something went wrong" screen on the
+  user's phone (cause not found: the same code runs cleanly in the web preview). Rolled build 3 back to the previous
+  update (republished group 0ee8084e). Build 4 (had expo-audio) replaced by **build 5** (no expo-audio, same runtime as
+  build 3, 283eba48…), now in TestFlight. **Test build 5:** Community, Profile, an event, a post with a photo and a
+  song. If it's clean, resend the photos/songs OTA to build 3.
+- **Waiting on purpose:** the user chose to hold the photos/songs OTA for build 3 until App Review approves 1.0.
+  After approval: merge the branch (wording fix), then `eas update --channel production` from code whose iOS runtime is
+  283eba48…. Next build: mention Community post photos in the photo permission text (app.json, native change).
+
+## 2026-12-10 — Church giving links
+- **Changed:** church owners add up to 3 giving links (Manage page → Giving: address + optional name; known services
+  like Tithe.ly, Pushpay, PayPal are named automatically). The church page shows a "Give" section that opens each link
+  in Safari (`Linking.openURL`, not the in-app browser): the church collects the gift, so App Store 3.2.2 is met.
+  Migration `20261211000000_church_giving` (`churches.giving_links JSONB`). Server rules (`churches/giving.ts`): https
+  only, not christlinksocial.com, owner/admin only, dropped when a member lists a church (`as_member`), and hidden
+  from everyone but the owner and admins until the church is verified (no giving in a church's name by a stranger).
+- **Not shipped to phones yet:** JS-only (runtime 283eba48…); goes out with the photos/songs OTA after App Review.
+- **Test:** add a Tithe.ly link to a verified church, open it from the church page, check an unverified church's
+  owner sees "Only you can see these…" and a signed-out visitor sees nothing.

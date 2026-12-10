@@ -302,6 +302,18 @@ describe('Native features (e2e)', () => {
     const art = await http.patch(`/api/churches/${id}`).set(auth(ann)).send({ logo_url: 'https://files.example.com/l.png', banner_url: 'https://files.example.com/b.jpg' }).expect(200);
     expect(art.body).toMatchObject({ logo_url: 'https://files.example.com/l.png', banner_url: 'https://files.example.com/b.jpg' });
 
+    // Giving links: owner only, https on another site, hidden from others until the church is verified
+    const give = [{ label: 'Tithe.ly', url: 'https://tithe.ly/give?c=123' }];
+    await http.patch(`/api/churches/${id}`).set(auth(cat)).send({ giving_links: give }).expect(403);
+    await http.patch(`/api/churches/${id}`).set(auth(ann)).send({ giving_links: [{ label: 'Give', url: 'http://tithe.ly' }] }).expect(400);
+    expect((await http.patch(`/api/churches/${id}`).set(auth(ann)).send({ giving_links: give }).expect(200)).body.giving_links).toEqual(give);
+    expect((await http.get(`/api/churches/${id}`).set(auth(ann)).expect(200)).body.giving_links).toEqual(give);
+    expect((await http.get(`/api/churches/${id}`).expect(200)).body.giving_links).toEqual([]);
+    expect((await http.get(`/api/churches?q=${encodeURIComponent(churchName)}`).expect(200)).body.find((c: { id: string }) => c.id === id).giving_links).toEqual([]);
+    await prisma.churches.update({ where: { id }, data: { verified: true } });
+    expect((await http.get(`/api/churches/${id}`).expect(200)).body.giving_links).toEqual(give);
+    await prisma.churches.update({ where: { id }, data: { verified: false } });
+
     // Follow
     expect((await http.get(`/api/churches/${id}/follow`).set(auth(cat)).expect(200)).body).toEqual({ following: false });
     await http.post(`/api/churches/${id}/follow`).set(auth(cat)).expect(200, { following: true });
@@ -311,6 +323,8 @@ describe('Native features (e2e)', () => {
     // A member listing their church: unclaimed (leaders can still claim), and no duplicates by name + city
     await http.post('/api/churches').set(auth(ben)).send({ name: `${churchName} Chapel`, as_member: true }).expect(400);
     const listed = await http.post('/api/churches').set(auth(ben)).send({ name: `${churchName} Chapel`, city: 'Austin', as_member: true }).expect(200);
+    const listedGive = await http.post('/api/churches').set(auth(ben)).send({ name: `${churchName} Giving`, city: 'Austin', as_member: true, giving_links: [{ label: 'Give', url: 'https://example.org/give' }] }).expect(200);
+    expect(listedGive.body.giving_links).toEqual([]);
     expect(listed.body).toMatchObject({ claimed_by: null, created_by: ben.id, verified: false });
     const again = await http.post('/api/churches').set(auth(cat)).send({ name: `  ${churchName} chapel `, city: 'austin', as_member: true }).expect(200);
     expect(again.body.id).toBe(listed.body.id);
