@@ -168,10 +168,10 @@ export function CreateBasics({ draft, update, errors, token, editing }: StepProp
       </View>
 
       <View style={{ gap: 8 }}>
-        <Label hint="Guests can play a short snippet on the event page.">Song</Label>
+        <Label>Song</Label>
         {draft.song ? <SongCard song={draft.song} playKey="event-draft" onRemove={() => update({ song: null })} /> : null}
         <Button
-          title={draft.song ? 'Change song or start' : 'Choose a song'}
+          title={draft.song ? 'Change song' : 'Choose a song'}
           icon="musical-notes-outline"
           variant="secondary"
           size="sm"
