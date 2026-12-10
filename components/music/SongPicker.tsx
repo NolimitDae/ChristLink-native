@@ -3,57 +3,41 @@ import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../contexts/AuthContext';
 import { useTheme } from '../../contexts/ThemeContext';
-import { useToast } from '../../contexts/ToastContext';
 import { searchSongs } from '../../lib/api';
 import { haptic } from '../../lib/haptics';
-import { clampStart, songFromResult } from '../../lib/music';
-import { playSnippet, stopSnippet, useSnippet } from '../../lib/songPlayer';
+import { songFromResult } from '../../lib/music';
 import type { Song, SongResult } from '../../lib/types';
-import { AppText, BottomSheet, Button, Field, Skeleton, SkeletonGroup } from '../ui';
-import { StartScrubber } from './StartScrubber';
+import { AppText, BottomSheet, Field, Skeleton, SkeletonGroup } from '../ui';
 
-const PLAY_KEY = 'song-picker';
 const DEBOUNCE_MS = 350;
 
-type Chosen = Pick<SongResult, 'title' | 'artist' | 'artwork_url' | 'preview_url' | 'apple_url'>;
-
-/**
- * Bottom sheet to choose a song: search Apple's catalog, tap a result to hear it, choose where the snippet starts,
- * then Done. `initial` opens straight on the start control for a song that's already set.
- */
+/** Bottom sheet to choose a song: search Apple's catalog and tap a result to add it (cover, title, artist, links). */
 export function SongPicker({
   visible,
   onClose,
   onDone,
-  initial,
   title = 'Add a song',
 }: {
   visible: boolean;
   onClose: () => void;
   onDone: (song: Song) => void;
+  /** Unused since previews were removed; kept so existing call sites compile. */
   initial?: Song | null;
   title?: string;
 }) {
   const t = useTheme();
   const { session } = useAuth();
-  const { showToast } = useToast();
-  const snippet = useSnippet();
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<SongResult[] | null>(null);
   const [searching, setSearching] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [chosen, setChosen] = useState<Chosen | null>(null);
-  const [startMs, setStartMs] = useState(0);
   const token = session?.access_token;
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const abort = useRef<AbortController | null>(null);
 
   useEffect(() => {
-    if (!visible) return;
-    setChosen(initial ?? null);
-    setStartMs(initial?.start_ms ?? 0);
-    setError(null);
-  }, [visible, initial]);
+    if (visible) setError(null);
+  }, [visible]);
 
   // Debounced search; a newer query cancels the request in flight
   useEffect(() => {
@@ -89,86 +73,19 @@ export function SongPicker({
   }, [query, visible, token]);
 
   const close = () => {
-    stopSnippet(PLAY_KEY);
     abort.current?.abort();
     onClose();
   };
 
-  const preview = (song: Chosen, from: number) => {
-    playSnippet(PLAY_KEY, { preview_url: song.preview_url, start_ms: from }).catch(() => showToast('Could not play this preview.', 'error'));
-  };
-
   const choose = (r: SongResult) => {
-    haptic.tap();
-    setChosen(r);
-    setStartMs(0);
-    preview(r, 0);
-  };
-
-  const done = () => {
-    if (!chosen) return;
-    stopSnippet(PLAY_KEY);
     haptic.success();
-    onDone(songFromResult(chosen, startMs));
-    onClose();
+    onDone(songFromResult(r, 0));
+    close();
   };
-
-  const playingHere = snippet.key === PLAY_KEY && snippet.status !== 'idle';
-
-  const footer = chosen ? (
-    <View style={{ flexDirection: 'row', gap: t.space.sm }}>
-      <Button
-        title="Choose another"
-        variant="secondary"
-        onPress={() => {
-          stopSnippet(PLAY_KEY);
-          setChosen(null);
-        }}
-        style={{ flex: 1 }}
-      />
-      <Button title="Done" onPress={done} style={{ flex: 1 }} />
-    </View>
-  ) : undefined;
 
   return (
-    <BottomSheet visible={visible} onClose={close} title={title} footer={footer}>
-      {chosen ? (
-        <View style={{ gap: t.space.md }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.sm }}>
-            <Image
-              source={{ uri: chosen.artwork_url }}
-              style={[styles.bigArt, { borderRadius: t.radius.sm, backgroundColor: t.c.surface3 }]}
-              accessibilityIgnoresInvertColors
-              accessible
-              accessibilityLabel={`Cover of ${chosen.title}`}
-            />
-            <View style={{ flex: 1, minWidth: 0 }}>
-              <AppText variant="title3" numberOfLines={2}>
-                {chosen.title}
-              </AppText>
-              <AppText variant="callout" tone="muted" numberOfLines={1}>
-                {chosen.artist}
-              </AppText>
-            </View>
-          </View>
-          <StartScrubber
-            value={startMs}
-            onChange={ms => setStartMs(clampStart(ms))}
-            onCommit={ms => preview(chosen, ms)}
-            positionMs={playingHere && snippet.status === 'playing' ? snippet.positionMs : null}
-          />
-          <Button
-            title={playingHere ? 'Stop' : 'Play from here'}
-            icon={playingHere ? 'pause' : 'play'}
-            variant="ghost"
-            onPress={() => (playingHere ? stopSnippet(PLAY_KEY) : preview(chosen, startMs))}
-            style={{ alignSelf: 'flex-start' }}
-          />
-          <AppText variant="caption" tone="faint">
-            About 15 seconds play from the start you choose. Previews courtesy of Apple Music.
-          </AppText>
-        </View>
-      ) : (
+    <BottomSheet visible={visible} onClose={close} title={title}>
+      {
         <View style={{ gap: t.space.sm }}>
           <Field
             value={query}
@@ -212,7 +129,7 @@ export function SongPicker({
                   onPress={() => choose(r)}
                   accessibilityRole="button"
                   accessibilityLabel={`${r.title} by ${r.artist}`}
-                  accessibilityHint="Plays a preview and lets you choose where it starts"
+                  accessibilityHint="Adds this song"
                   style={({ pressed }) => [styles.result, { gap: t.space.sm, opacity: pressed ? 0.7 : 1 }]}
                 >
                   <Image
@@ -237,13 +154,12 @@ export function SongPicker({
             </AppText>
           )}
         </View>
-      )}
+      }
     </BottomSheet>
   );
 }
 
 const styles = StyleSheet.create({
   art: { width: 48, height: 48 },
-  bigArt: { width: 88, height: 88 },
   result: { flexDirection: 'row', alignItems: 'center', minHeight: 60, paddingVertical: 6 },
 });
