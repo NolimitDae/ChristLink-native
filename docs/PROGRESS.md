@@ -1203,3 +1203,8 @@ skeletons for seconds, and "Draft — pending legal review" on the terms.
   can reach build 3 by an over-the-air update. Build 4 was built with expo-audio, so it has a different runtime and
   won't receive OTAs published from this code.
 - **Test:** add a song to a post, your profile and an event; tap "Listen on" and pick each platform.
+- **Later the same day:** the photos/songs OTA to build 3 was followed by a "Something went wrong" screen on the
+  user's phone (cause not found: the same code runs cleanly in the web preview). Rolled build 3 back to the previous
+  update (republished group 0ee8084e). Build 4 (had expo-audio) replaced by **build 5** (no expo-audio, same runtime as
+  build 3, 283eba48…), now in TestFlight. **Test build 5:** Community, Profile, an event, a post with a photo and a
+  song. If it's clean, resend the photos/songs OTA to build 3.
