@@ -1248,3 +1248,13 @@ skeletons for seconds, and "Draft — pending legal review" on the terms.
 - **Error screen:** "Something went wrong" now shows the error and the components it broke in, in small print
   (`lib/errorPath.ts`), so a screenshot names the cause. Production is rolled back to update 0ee8084e (republished as
   c7110fc7) after a crash on the owner's phone that the other phone doesn't show; cause still unknown.
+
+## 2026-12-10 — Home church crash ("Cannot read property 'split' of undefined in HomeChurchCard")
+- Cause: the API's validation turned every `service_times` / `leaders` item into an empty array on church create/update
+  (`object[]` DTO + implicit conversion), so saved churches held `[[], []]`. The home church card read `st.time` and crashed —
+  only for accounts whose home church had been saved that way.
+- Fixed: churches controller keeps the raw lists and `church-lists.ts` validates them (day 0–6, HH:MM, label ≤60; leader
+  name/title ≤80); e2e checks they round-trip. Migration `20261212000000_church_list_cleanup` removes empty entries already saved.
+  The app skips bad entries everywhere (`validServiceTimes`, `validLeaders`, safe `formatClock`/recurrence parsing).
+- Test: open the affected church's Manage page and re-enter its service times and leaders (the old values were lost);
+  confirm Home shows the card and the church page shows times and leaders.
