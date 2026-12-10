@@ -144,15 +144,6 @@
       ],
       "@sentry/react-native/expo",
       [
-        "expo-audio",
-        {
-          "microphonePermission": false,
-          "recordAudioAndroid": false,
-          "enableBackgroundPlayback": false,
-          "enableBackgroundRecording": false
-        }
-      ],
-      [
         "expo-location",
         {
           "locationWhenInUsePermission": "Christ Link Social uses your location to show events and churches near you.",

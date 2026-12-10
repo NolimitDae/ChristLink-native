@@ -1,46 +1,30 @@
-import React, { useCallback, useState } from 'react';
+import React, { useState } from 'react';
 import { Image, Linking, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
-import { useFocusEffect } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useToast } from '../../contexts/ToastContext';
-import { formatClock, listenOptions } from '../../lib/music';
-import { stopSnippet, toggleSnippet, useSnippet } from '../../lib/songPlayer';
+import { listenOptions } from '../../lib/music';
 import type { Song } from '../../lib/types';
-import { AppText, Button, IconButton, PressScale } from '../ui';
+import { AppText, Button, IconButton } from '../ui';
 import { ActionMenu } from '../community/ActionMenu';
 
 const LISTEN_ICON = { apple: 'logo-apple', spotify: 'musical-notes-outline', 'youtube-music': 'musical-notes-outline', youtube: 'logo-youtube' } as const;
 
-/**
- * A song on a post, profile or event: cover, title and artist, a play/pause chip for the snippet (never autoplays)
- * and "Listen on" for the full song. `playKey` is unique per place it's shown; leaving the screen stops it.
- */
+/** A song on a post, profile or event: cover, title and artist, and "Listen on" to open it in a music app. */
 export function SongCard({
   song,
-  playKey,
   onRemove,
   style,
 }: {
   song: Song;
-  playKey: string;
+  /** Unused since previews were removed; kept so existing call sites compile. */
+  playKey?: string;
   /** Shows a remove button (composer, edit forms) instead of "Listen on". */
   onRemove?: () => void;
   style?: StyleProp<ViewStyle>;
 }) {
   const t = useTheme();
   const { showToast } = useToast();
-  const snippet = useSnippet();
   const [listenOpen, setListenOpen] = useState(false);
-  const mine = snippet.key === playKey;
-  const playing = mine && snippet.status === 'playing';
-  const loading = mine && snippet.status === 'loading';
-
-  useFocusEffect(useCallback(() => () => stopSnippet(playKey), [playKey]));
-
-  const toggle = () => {
-    toggleSnippet(playKey, song).catch(() => showToast('Could not play this preview.', 'error'));
-  };
 
   const open = async (url: string) => {
     try {
@@ -69,20 +53,8 @@ export function SongCard({
         </AppText>
         <AppText variant="caption" tone="muted" numberOfLines={1}>
           {song.artist}
-          {song.start_ms > 0 ? ` · from ${formatClock(song.start_ms)}` : ''}
         </AppText>
       </View>
-      <PressScale
-        onPress={toggle}
-        scaleTo={0.94}
-        accessibilityRole="button"
-        accessibilityLabel={playing || loading ? `Stop ${song.title}` : `Play a preview of ${song.title}`}
-        accessibilityState={{ busy: loading, selected: playing }}
-        hitSlop={4}
-        style={[styles.play, { backgroundColor: playing ? t.c.gold : t.c.surface, borderColor: playing ? t.c.gold : t.c.borderStrong, opacity: loading ? 0.6 : 1 }]}
-      >
-        <Ionicons name={playing || loading ? 'pause' : 'play'} size={18} color={playing ? t.c.onGold : t.c.text} />
-      </PressScale>
       {onRemove ? (
         <IconButton icon="close" label={`Remove ${song.title}`} tone="plain" size={36} color={t.c.textMuted} onPress={onRemove} />
       ) : (
@@ -103,5 +75,4 @@ export function SongCard({
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', borderWidth: StyleSheet.hairlineWidth },
   art: { width: 52, height: 52 },
-  play: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', borderWidth: 1 },
 });

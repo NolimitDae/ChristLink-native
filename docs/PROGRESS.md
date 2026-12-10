@@ -1193,3 +1193,13 @@ skeletons for seconds, and "Draft — pending legal review" on the terms.
   `20261209000000_church_pages`. Routes: `DELETE /api/churches/:id/events/:eventId`, `GET /api/events/:id/church-links`.
 - Test: edit DW Bible Study, clear the online link, save (all dates) → "The host will share how to join", no "TBD";
   on an event you host, Unlink → gone from the church page, Link → back; add a logo and banner to the church.
+
+## 2026-12-10 — Music: no previews, links and cover art only
+- **Changed:** removed song previews. The song picker adds a song as soon as you tap it; the song card shows cover art,
+  title, artist and "Listen on" (Apple Music, Spotify, YouTube Music…). Deleted `lib/songPlayer.ts`,
+  `components/music/StartScrubber.tsx` and its test; removed expo-audio from package.json and app.json. Backend unchanged
+  (the app sends `start_ms: 0`).
+- **Why it matters:** without expo-audio the iOS runtime is back to build 3's (283eba48…), so photos on posts and songs
+  can reach build 3 by an over-the-air update. Build 4 was built with expo-audio, so it has a different runtime and
+  won't receive OTAs published from this code.
+- **Test:** add a song to a post, your profile and an event; tap "Listen on" and pick each platform.
