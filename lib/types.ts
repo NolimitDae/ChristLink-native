@@ -371,6 +371,7 @@ export interface Church {
   leaders: { name: string; title?: string }[];
   photos: string[];
   logo_url?: string | null;
+  banner_url?: string | null;
   about?: string | null;
   verified: boolean;
   claimed_by?: string | null;

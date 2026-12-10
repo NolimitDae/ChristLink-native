@@ -22,6 +22,7 @@ export class ChurchDto {
   @IsOptional() @IsArray() leaders?: object[];
   @IsOptional() @IsArray() @IsString({ each: true }) photos?: string[];
   @IsOptional() @IsString() @MaxLength(1000) logo_url?: string | null;
+  @IsOptional() @IsString() @MaxLength(1000) banner_url?: string | null;
   @IsOptional() @IsString() @MaxLength(5000) about?: string | null;
   // Admin only (churches_guard): ignored for everyone else
   @IsOptional() @IsBoolean() verified?: boolean;
@@ -131,6 +132,17 @@ export class ChurchesController {
   @HttpCode(200)
   linkEvent(@CurrentUser('id') uid: string, @Param('id', ParseUUIDPipe) id: string, @Body() b: LinkEventDto) {
     return this.churches.linkEvent(uid, id, b.event_id);
+  }
+
+  @Delete('churches/:id/events/:eventId')
+  unlinkEvent(@CurrentUser('id') uid: string, @Param('id', ParseUUIDPipe) id: string, @Param('eventId', ParseUUIDPipe) eventId: string) {
+    return this.churches.unlinkEvent(uid, id, eventId);
+  }
+
+  /** For the event's host: the churches they run and whether this event shows on each one's page. */
+  @Get('events/:eventId/church-links')
+  eventChurchLinks(@CurrentUser('id') uid: string, @Param('eventId', ParseUUIDPipe) eventId: string) {
+    return this.churches.eventChurchLinks(uid, eventId);
   }
 
   @Post('churches/:id/visits')

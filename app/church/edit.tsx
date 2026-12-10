@@ -10,6 +10,7 @@ import { AppText, Button, Card, EmptyState, Screen, Skeleton, SkeletonGroup } fr
 import { ChurchForm, toChurchPatch, type ChurchFormValues } from '../../components/church/ChurchForm';
 import { RecurringManager } from '../../components/church/RecurringManager';
 import { ClaimFlow } from '../../components/church/ClaimFlow';
+import { ChurchImagesEditor } from '../../components/church/ChurchImagesEditor';
 import { withCoordinates } from '../../components/church/geocode';
 import { errorMessage, isNotSetUp } from '../../components/church/churchFormat';
 import { createChurch, getChurch, updateChurch } from '../../lib/features';
@@ -162,6 +163,7 @@ export default function ChurchEditScreen() {
                 </AppText>
               </Card>
             ) : null}
+            {session.access_token ? <ChurchImagesEditor church={church} token={session.access_token} /> : null}
             <ChurchForm initial={church} submitLabel="Save changes" onSubmit={save} />
             <View style={[styles.divider, { backgroundColor: t.c.goldHairline }]} />
             <RecurringManager churchId={church.id} />
