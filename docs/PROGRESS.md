@@ -1208,3 +1208,6 @@ skeletons for seconds, and "Draft — pending legal review" on the terms.
   update (republished group 0ee8084e). Build 4 (had expo-audio) replaced by **build 5** (no expo-audio, same runtime as
   build 3, 283eba48…), now in TestFlight. **Test build 5:** Community, Profile, an event, a post with a photo and a
   song. If it's clean, resend the photos/songs OTA to build 3.
+- **Waiting on purpose:** the user chose to hold the photos/songs OTA for build 3 until App Review approves 1.0.
+  After approval: merge the branch (wording fix), then `eas update --channel production` from code whose iOS runtime is
+  283eba48…. Next build: mention Community post photos in the photo permission text (app.json, native change).
