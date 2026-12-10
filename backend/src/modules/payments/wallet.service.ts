@@ -80,6 +80,12 @@ const EVENT_FIELDS = { name: true, start_date: true, end_date: true, venue_name:
 const linkKey = (kind: PassKind, id: string) => (kind === 'rsvp' ? `rsvp:${id}` : id);
 const notFound = (kind: PassKind) => new NotFoundException(kind === 'rsvp' ? 'RSVP not found or cancelled.' : 'Ticket not found or not confirmed.');
 
+/** WALLET_LINK_BASE, e.g. https://christlinksocial.com (https only, no trailing slash), or null. */
+export function walletLinkBase(env: NodeJS.ProcessEnv = process.env): string | null {
+  const v = (env.WALLET_LINK_BASE || '').trim().replace(/\/+$/, '');
+  return /^https:\/\/[a-z0-9.-]+$/i.test(v) ? v : null;
+}
+
 /** Apple Wallet .pkpass, same pass.json, files and signature as server.js. */
 @Injectable()
 export class WalletService {
@@ -126,8 +132,13 @@ export class WalletService {
   async link(ticketId: string, userId: string, baseUrl: string, kind: PassKind = 'ticket') {
     if (!(await this.findPass(kind, ticketId, userId))) throw notFound(kind);
     const exp = Math.floor(Date.now() / 1000) + LINK_TTL_SECONDS;
+    const query = `exp=${exp}&sig=${walletSignature(linkKey(kind, ticketId), exp)}`;
+    // On production the link is the website's hand-off page (christlinksocial.com/wallet/…, web/server.mjs), so people
+    // never see the API's address; without WALLET_LINK_BASE (staging, tests) it's the API's own signed route.
+    const site = walletLinkBase();
+    if (site) return { url: `${site}/wallet/${kind}/${ticketId}?${query}` };
     const path = kind === 'rsvp' ? 'rsvps' : 'tickets';
-    return { url: `${baseUrl}/api/${path}/${ticketId}/wallet.pkpass?exp=${exp}&sig=${walletSignature(linkKey(kind, ticketId), exp)}` };
+    return { url: `${baseUrl}/api/${path}/${ticketId}/wallet.pkpass?${query}` };
   }
 
   /** "Add to Google Wallet": creates the event class + ticket object, then returns the save link. Owner only. */

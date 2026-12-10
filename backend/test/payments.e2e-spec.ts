@@ -517,6 +517,16 @@ describe('Payments, tickets, refunds, check-in, wallet (e2e)', () => {
       await http.get(`${url.pathname}?exp=${url.searchParams.get('exp')}&sig=bad`).expect(403);
       await http.get(`${url.pathname}?exp=${Number(url.searchParams.get('exp')) + 1}&sig=${url.searchParams.get('sig')}`).expect(403);
 
+      // Production: the link is the website's hand-off page, carrying the same signature
+      process.env.WALLET_LINK_BASE = 'https://christlinksocial.com/';
+      try {
+        const site = new URL((await http.get(`/api/tickets/${ticketId}/wallet-link`).set(as('buyer')).expect(200)).body.url);
+        expect(`${site.origin}${site.pathname}`).toBe(`https://christlinksocial.com/wallet/ticket/${ticketId}`);
+        expect(site.searchParams.get('sig')).toMatch(/^[A-Za-z0-9_-]{16,}$/);
+      } finally {
+        delete process.env.WALLET_LINK_BASE;
+      }
+
       // A self-signed P12 stands in for Apple's certificate
       const keys = forge.pki.rsa.generateKeyPair(1024);
       const cert = forge.pki.createCertificate();
