@@ -302,6 +302,15 @@ describe('Native features (e2e)', () => {
     const art = await http.patch(`/api/churches/${id}`).set(auth(ann)).send({ logo_url: 'https://files.example.com/l.png', banner_url: 'https://files.example.com/b.jpg' }).expect(200);
     expect(art.body).toMatchObject({ logo_url: 'https://files.example.com/l.png', banner_url: 'https://files.example.com/b.jpg' });
 
+    // Service times and leaders come back as sent (they once came back as [[], []] and broke the home church card)
+    const times = [{ day: 0, time: '09:00', label: 'First service' }, { day: 3, time: '19:00' }];
+    const leaders = [{ name: 'Pastor Ann', title: 'Lead Pastor' }];
+    const saved = await http.patch(`/api/churches/${id}`).set(auth(ann)).send({ service_times: times, leaders }).expect(200);
+    expect(saved.body).toMatchObject({ service_times: times, leaders });
+    expect((await http.get(`/api/churches/${id}`).expect(200)).body).toMatchObject({ service_times: times, leaders });
+    const created2 = await http.post('/api/churches').set(auth(ann)).send({ name: `${churchName} Times`, city: 'Austin', service_times: times, leaders }).expect(200);
+    expect(created2.body).toMatchObject({ service_times: times, leaders });
+
     // Giving links: owner only, https on another site, hidden from others until the church is verified
     const give = [{ label: 'Tithe.ly', url: 'https://tithe.ly/give?c=123' }];
     await http.patch(`/api/churches/${id}`).set(auth(cat)).send({ giving_links: give }).expect(403);

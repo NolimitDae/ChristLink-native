@@ -7,6 +7,7 @@ import type { ChurchDto } from './churches.controller';
 import { RecurringInput, recurringOut, toRecurringData } from './recurring';
 import { assertAllowed } from '../../common/content-filter';
 import { parseGivingLinks } from './giving';
+import { parseLeaders, parseServiceTimes } from './church-lists';
 
 export const VISIT_WINDOW_DAYS = 60;
 
@@ -50,6 +51,18 @@ export class ChurchesService {
     return rows.map((c) => (c.verified || c.claimed_by === uid ? c : { ...c, giving_links: [] }));
   }
 
+  /** Checked service times and leaders for a write; absent ones stay as they are. */
+  private lists(times: unknown, leaders: unknown) {
+    const out: { service_times?: Prisma.InputJsonValue; leaders?: Prisma.InputJsonValue } = {};
+    if (times !== undefined) out.service_times = parseServiceTimes(times) as unknown as Prisma.InputJsonValue;
+    if (leaders !== undefined) {
+      const l = parseLeaders(leaders);
+      assertAllowed(...l.map((x) => x.name), ...l.map((x) => x.title));
+      out.leaders = l as unknown as Prisma.InputJsonValue;
+    }
+    return out;
+  }
+
   async search(uid: string | undefined, q: string, limit: number) {
     const term = q.trim().replace(/[%_\\,()]/g, '');
     const match = term
@@ -80,7 +93,8 @@ export class ChurchesService {
   async create(uid: string, b: ChurchDto) {
     if (!b.name) throw new BadRequestException('Church name is required.');
     assertAllowed(b.name, (b as { description?: unknown }).description);
-    const { verified, hidden, as_member: asMember, giving_links: givingInput, ...fields } = b;
+    const { verified, hidden, as_member: asMember, giving_links: givingInput, service_times: timesInput, leaders: leadersInput, ...fields } = b;
+    const lists = this.lists(timesInput, leadersInput);
     // A member listing a church they don't run can't add where to give
     const giving = asMember || givingInput === undefined ? undefined : parseGivingLinks(givingInput);
     if (giving) assertAllowed(...giving.map((g) => g.label));
@@ -100,6 +114,7 @@ export class ChurchesService {
       data: {
         ...fields,
         ...(giving ? { giving_links: giving as unknown as Prisma.InputJsonValue } : {}),
+        ...lists,
         name: fields.name.trim(),
         created_by: uid,
         claimed_by: admin || asMember ? null : uid,
@@ -113,7 +128,8 @@ export class ChurchesService {
   async update(uid: string, id: string, b: ChurchDto) {
     const admin = await this.assertManager(uid, id);
     assertAllowed(b.name, (b as { description?: unknown }).description);
-    const { verified, hidden, giving_links: givingInput, ...fields } = b;
+    const { verified, hidden, giving_links: givingInput, service_times: timesInput, leaders: leadersInput, ...fields } = b;
+    const lists = this.lists(timesInput, leadersInput);
     const giving = givingInput === undefined ? undefined : parseGivingLinks(givingInput);
     if (giving) assertAllowed(...giving.map((g) => g.label));
     return this.prisma.churches.update({
@@ -121,6 +137,7 @@ export class ChurchesService {
       data: {
         ...fields,
         ...(giving ? { giving_links: giving as unknown as Prisma.InputJsonValue } : {}),
+        ...lists,
         name: fields.name?.trim(),
         ...(admin ? { verified, hidden } : {}),
       },

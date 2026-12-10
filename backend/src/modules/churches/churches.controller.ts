@@ -2,6 +2,7 @@ import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Patch, P
 import {
   IsArray, IsBoolean, IsDateString, IsInt, IsNumber, IsOptional, IsString, IsUrl, IsUUID, Length, Max, MaxLength, Min,
 } from 'class-validator';
+import { Transform } from 'class-transformer';
 import type { Response } from 'express';
 import { Admin, CurrentUser, OptionalAuth, Public } from '../../common/auth.decorators';
 import { ChurchesService } from './churches.service';
@@ -16,16 +17,17 @@ export class ChurchDto {
   @IsOptional() @IsString() @MaxLength(20) zip?: string | null;
   @IsOptional() @IsNumber() lat?: number | null;
   @IsOptional() @IsNumber() lng?: number | null;
-  @IsOptional() @IsArray() service_times?: object[];
+  // Raw values: implicit conversion turned each object into [] ([[], []] broke the home church card). Checked by parseServiceTimes.
+  @IsOptional() @IsArray() @Transform(({ obj }) => obj.service_times) service_times?: object[];
   @IsOptional() @IsUrl() livestream_url?: string | null;
   @IsOptional() @IsUrl() website_url?: string | null;
-  @IsOptional() @IsArray() leaders?: object[];
+  @IsOptional() @IsArray() @Transform(({ obj }) => obj.leaders) leaders?: object[];
   @IsOptional() @IsArray() @IsString({ each: true }) photos?: string[];
   @IsOptional() @IsString() @MaxLength(1000) logo_url?: string | null;
   @IsOptional() @IsString() @MaxLength(1000) banner_url?: string | null;
   @IsOptional() @IsString() @MaxLength(5000) about?: string | null;
   // Owner or admin only; checked and cleaned by parseGivingLinks
-  @IsOptional() @IsArray() giving_links?: object[];
+  @IsOptional() @IsArray() @Transform(({ obj }) => obj.giving_links) giving_links?: object[];
   // Admin only (churches_guard): ignored for everyone else
   @IsOptional() @IsBoolean() verified?: boolean;
   @IsOptional() @IsBoolean() hidden?: boolean;

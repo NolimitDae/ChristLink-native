@@ -13,8 +13,24 @@ export interface ScheduleItem {
   minutes?: number;
 }
 
+type ServiceTime = { day: number; time: string; label?: string };
+
+/** Service times that can be shown. Older saves could store empty entries, so skip anything without a day and time. */
+export function validServiceTimes(times: unknown): ServiceTime[] {
+  if (!Array.isArray(times)) return [];
+  return times.filter(
+    (st): st is ServiceTime =>
+      !!st && typeof st === 'object' && Number.isInteger((st as ServiceTime).day) && (st as ServiceTime).day >= 0 && (st as ServiceTime).day <= 6 && typeof (st as ServiceTime).time === 'string' && /^\d{1,2}:\d{2}/.test((st as ServiceTime).time),
+  );
+}
+
+/** Leaders that can be shown (skips empty entries left by older saves). */
+export function validLeaders<T extends { name: string }>(leaders: T[] | null | undefined): T[] {
+  return Array.isArray(leaders) ? leaders.filter(l => !!l && typeof l === 'object' && typeof l.name === 'string' && l.name.trim() !== '') : [];
+}
+
 export function formatClock(hhmm: string): string {
-  const [h, m] = hhmm.split(':').map(Number);
+  const [h, m] = String(hhmm ?? '').split(':').map(Number);
   return new Date(2000, 0, 1, h || 0, m || 0).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
 }
 
@@ -40,7 +56,7 @@ export function upcomingSchedule(
 ): ScheduleItem[] {
   const end = now.getTime() + days * DAY_MS;
   const items: ScheduleItem[] = [];
-  (church.service_times ?? []).forEach((st, i) => {
+  validServiceTimes(church.service_times).forEach((st, i) => {
     const [d] = nextOccurrences(serviceTimeRule(st), now, 1);
     if (d && d.getTime() <= end) items.push({ key: `st-${i}`, date: d, title: st.label || 'Service', isService: true });
   });
@@ -61,7 +77,7 @@ export function visitOptions(
 ): ScheduleItem[] {
   const end = now.getTime() + 14 * DAY_MS;
   const items: ScheduleItem[] = [];
-  (church.service_times ?? []).forEach((st, i) => {
+  validServiceTimes(church.service_times).forEach((st, i) => {
     nextOccurrences(serviceTimeRule(st), now, 2).forEach((d, j) =>
       items.push({ key: `st-${i}-${j}`, date: d, title: st.label || 'Sunday service', isService: true }),
     );

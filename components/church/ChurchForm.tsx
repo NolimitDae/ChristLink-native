@@ -6,6 +6,7 @@ import { MAX_GIVING_LINKS, toGivingLinks } from '../../lib/giving';
 import type { Church } from '../../lib/types';
 import { AppText, Button, Chip, Field, IconButton } from '../ui';
 import { TimeField } from './TimeField';
+import { validLeaders, validServiceTimes } from './churchFormat';
 
 export interface ChurchFormValues {
   name: string;
@@ -33,8 +34,8 @@ export function valuesFromChurch(c?: Partial<Church> | null): ChurchFormValues {
     about: c?.about ?? '',
     website_url: c?.website_url ?? '',
     livestream_url: c?.livestream_url ?? '',
-    service_times: c?.service_times ?? [],
-    leaders: c?.leaders ?? [],
+    service_times: validServiceTimes(c?.service_times),
+    leaders: validLeaders(c?.leaders),
     giving_links: c?.giving_links ?? [],
   };
 }

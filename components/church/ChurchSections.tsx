@@ -7,7 +7,7 @@ import { formatDateShort, formatTimeRange } from '../../lib/format';
 import type { Church, ChurchRecurringEvent, ServeShift } from '../../lib/types';
 import { Avatar } from '../Avatar';
 import { AppText } from '../ui';
-import { serviceTimeLabel } from './churchFormat';
+import { serviceTimeLabel, validLeaders, validServiceTimes } from './churchFormat';
 import { AppIcon } from '../icons/AppIcon';
 
 export function Section({ title, action, onAction, children }: { title: string; action?: string; onAction?: () => void; children: React.ReactNode }) {
@@ -34,7 +34,7 @@ export function Section({ title, action, onAction, children }: { title: string; 
 export function ServiceTimes({ church, recurring }: { church: Church; recurring: ChurchRecurringEvent[] }) {
   const t = useTheme();
   const items = [
-    ...(church.service_times ?? []).map((st, i) => ({ key: `st-${i}`, label: serviceTimeLabel(st) })),
+    ...validServiceTimes(church.service_times).map((st, i) => ({ key: `st-${i}`, label: serviceTimeLabel(st) })),
     ...recurring.filter(r => r.is_service).map(r => ({ key: r.id, label: `${r.name} · ${describeRule(r)}` })),
   ];
   if (items.length === 0) return null;
@@ -95,11 +95,12 @@ export function RecurringList({ recurring }: { recurring: ChurchRecurringEvent[]
 
 export function Leaders({ leaders }: { leaders: Church['leaders'] }) {
   const t = useTheme();
-  if (!leaders?.length) return null;
+  const shown = validLeaders(leaders);
+  if (!shown.length) return null;
   return (
     <Section title="Leaders">
       <View style={styles.leaders}>
-        {leaders.map((l, i) => (
+        {shown.map((l, i) => (
           <View
             key={`${l.name}-${i}`}
             style={[styles.leader, { backgroundColor: t.c.surface, borderColor: t.c.border, borderRadius: t.radius.lg }]}

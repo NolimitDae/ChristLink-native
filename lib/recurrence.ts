@@ -17,12 +17,12 @@ const DAY_MS = 86_400_000;
 export const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
 function parseLocalDate(ymd: string): Date {
-  const [y, m, d] = ymd.split('-').map(Number);
+  const [y, m, d] = String(ymd ?? '').slice(0, 10).split('-').map(Number);
   return new Date(y, (m ?? 1) - 1, d ?? 1);
 }
 
 function withTime(day: Date, hhmm: string): Date {
-  const [h, m] = hhmm.split(':').map(Number);
+  const [h, m] = String(hhmm ?? '').split(':').map(Number);
   return new Date(day.getFullYear(), day.getMonth(), day.getDate(), h ?? 0, m ?? 0);
 }
 
