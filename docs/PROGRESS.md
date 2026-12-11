@@ -1263,3 +1263,8 @@ skeletons for seconds, and "Draft — pending legal review" on the terms.
 - The church page showed "Follow", then switched to "Following" (and service times/gatherings popped in) only after every
   linked event had loaded. `useChurchPage` now fetches the church, follow state and gatherings together before showing the
   page; events and serve shifts fill in after. Test: open a church you follow — the button reads "Following" from the start.
+
+## 2026-12-11 — Production moved next to the database
+- The API, worker and website ran in us-west2 while Postgres and Redis run in us-east4, so every query crossed the country
+  (server p50 ~340ms). All three now run in us-east4 (Railway region setting); Railway's measured request time dropped to
+  ~140ms including the trip back to the client. Keep new services in us-east4.
