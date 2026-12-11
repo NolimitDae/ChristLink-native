@@ -1258,3 +1258,8 @@ skeletons for seconds, and "Draft — pending legal review" on the terms.
   The app skips bad entries everywhere (`validServiceTimes`, `validLeaders`, safe `formatClock`/recurrence parsing).
 - Test: open the affected church's Manage page and re-enter its service times and leaders (the old values were lost);
   confirm Home shows the card and the church page shows times and leaders.
+
+## 2026-12-11 — Church page: Follow button flipped after load
+- The church page showed "Follow", then switched to "Following" (and service times/gatherings popped in) only after every
+  linked event had loaded. `useChurchPage` now fetches the church, follow state and gatherings together before showing the
+  page; events and serve shifts fill in after. Test: open a church you follow — the button reads "Following" from the start.

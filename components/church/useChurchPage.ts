@@ -40,22 +40,22 @@ export function useChurchPage(id: string | undefined) {
       return;
     }
     try {
-      const church = await getChurch(id);
+      // The header (follow state, service times, gatherings) arrives with the church; events and shifts fill in after.
+      const [church, rec, fol] = await Promise.all([
+        getChurch(id),
+        getChurchRecurring(id).catch(() => [] as ChurchRecurringEvent[]),
+        session ? isFollowingChurch(id).catch(() => false) : Promise.resolve(false),
+      ]);
       if (!church) {
         setState({ kind: 'notFound' });
         return;
       }
+      setRecurring(rec);
+      setFollowing(fol);
       setState({ kind: 'ready', church });
-      const [rec, evs, sh, fol] = await Promise.allSettled([
-        getChurchRecurring(id),
-        churchEvents(church),
-        getOpenShifts({ churchId: id }),
-        session ? isFollowingChurch(id) : Promise.resolve(false),
-      ]);
-      setRecurring(rec.status === 'fulfilled' ? rec.value : []);
+      const [evs, sh] = await Promise.allSettled([churchEvents(church), getOpenShifts({ churchId: id })]);
       setEvents(evs.status === 'fulfilled' ? evs.value : []);
       setShifts(sh.status === 'fulfilled' ? sh.value.filter(s => new Date(s.ends_at).getTime() > Date.now()) : []);
-      setFollowing(fol.status === 'fulfilled' ? fol.value : false);
     } catch (err) {
       if (isNotSetUp(err)) setState({ kind: 'notSetUp' });
       else {
