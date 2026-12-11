@@ -33,6 +33,7 @@ const cases: Case[] = [
   ['duplicateEvent', () => api.duplicateEvent('e1', T), 'POST', '/api/events/e1/duplicate'],
   ['toggleEventVisibility', () => api.toggleEventVisibility('e1', T), 'PATCH', '/api/events/e1/toggle-visibility'],
   ['getMyEvents', () => api.getMyEvents(T), 'GET', '/api/my-events'],
+  ['getEventsByIds', () => api.getEventsByIds(['e1', 'e2'], T), 'GET', '/api/events/batch?ids=e1,e2'],
   ['getMyRsvps', () => api.getMyRsvps(T), 'GET', '/api/my-rsvps'],
   ['rsvpToEvent', () => api.rsvpToEvent('e1', T), 'POST', '/api/rsvp', { eventId: 'e1' }],
   ['cancelRsvp', () => api.cancelRsvp('e1', T), 'DELETE', '/api/rsvp/e1'],
@@ -196,6 +197,17 @@ describe('API route contract', () => {
     expect(url).toBe(`https://api.test${path}`);
     expect((init.method ?? 'GET').toUpperCase()).toBe(method);
     if (body !== undefined) expect(JSON.parse(String(init.body))).toEqual(body);
+  });
+
+  it('loads events one by one when the API has no batch route', async () => {
+    mockFetch.mockImplementation(async (url: string) =>
+      url.includes('/batch')
+        ? { ok: false, status: 404, text: async () => JSON.stringify({ error: 'Event not found.' }) }
+        : { ok: true, status: 200, text: async () => JSON.stringify({ id: url.split('/').pop(), name: 'E' }) },
+    );
+    const events = await api.getEventsByIds(['a', 'b', 'a']);
+    expect(events.map(e => e.id)).toEqual(['a', 'b']);
+    expect(mockFetch).toHaveBeenCalledTimes(3);
   });
 
   it('sends the bearer token on authenticated calls', async () => {

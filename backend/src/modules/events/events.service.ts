@@ -123,6 +123,20 @@ export class EventsService {
     return { events };
   }
 
+  /** Events by id, in the order asked. Drafts only for their host; series summaries are left out (as in list). */
+  async batch(idsParam: string | undefined, viewerId?: string) {
+    const ids = [...new Set((idsParam ?? '').split(',').map((s) => s.trim()).filter(isUuid))].slice(0, 50);
+    if (ids.length === 0) return { events: [] };
+    const visible = viewerId
+      ? Prisma.sql`(e.status <> 'draft' or e.host_id = ${viewerId}::uuid)`
+      : Prisma.sql`e.status <> 'draft'`;
+    const rows = await this.prisma.$queryRaw<EventRow[]>(
+      eventsWithDetails(Prisma.sql`e.id = any(${ids}::uuid[]) and ${visible}`),
+    );
+    const byId = new Map(rows.map((r) => [String(r.id), r]));
+    return { events: ids.flatMap((id) => byId.get(id) ?? []) };
+  }
+
   async get(idOrCode: string, viewerId?: string) {
     const id = isUuid(idOrCode) ? idOrCode : await this.idFromShortCode(idOrCode);
     if (!id) throw new NotFoundException('Event not found.');

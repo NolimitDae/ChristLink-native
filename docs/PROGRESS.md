@@ -1268,3 +1268,10 @@ skeletons for seconds, and "Draft — pending legal review" on the terms.
 - The API, worker and website ran in us-west2 while Postgres and Redis run in us-east4, so every query crossed the country
   (server p50 ~340ms). All three now run in us-east4 (Railway region setting); Railway's measured request time dropped to
   ~140ms including the trip back to the client. Keep new services in us-east4.
+
+## 2026-12-11 — Fewer requests per screen
+- New `GET /api/events/batch?ids=a,b` (≤50, order kept, drafts only for their host; e2e in events.e2e-spec) and
+  `getEventsByIds` in lib/api.ts (chunks of 50; falls back to one request per event on an API without the route).
+- Church page: its events load in one request instead of one per event, and start at the same time as the church
+  (was church → ids → each event). Profile saved events: one request instead of one per saved event.
+- Test: open a church with linked events and Profile → Saved; both should fill in noticeably faster.

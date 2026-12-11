@@ -6,7 +6,7 @@ import { useAppData } from '../../contexts/AppDataContext';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useToast } from '../../contexts/ToastContext';
 import { useGettingStarted } from '../../contexts/GettingStartedContext';
-import { getEvent, getMyEvents } from '../../lib/api';
+import { getEventsByIds, getMyEvents } from '../../lib/api';
 import { getChurch, getHoursServed } from '../../lib/features';
 import { logger } from '../../lib/logger';
 import type { Event } from '../../lib/types';
@@ -52,8 +52,7 @@ export default function MyProfileScreen() {
 
   const loadSaved = useCallback(async () => {
     const ids = [...savedIds];
-    const results = await Promise.allSettled(ids.map(id => getEvent(id, token)));
-    setSaved(results.flatMap(r => (r.status === 'fulfilled' ? [r.value] : [])));
+    setSaved(await getEventsByIds(ids, token).catch(() => []));
   }, [savedIds, token]);
 
   const loadHosted = useCallback(async () => {

@@ -283,6 +283,28 @@ export async function getEvent(id: string, accessToken?: string, signal?: AbortS
   return ev;
 }
 
+/** Events by id in as few requests as possible (50 per request; order kept, missing ones skipped). */
+export async function getEventsByIds(ids: string[], accessToken?: string): Promise<Event[]> {
+  const unique = [...new Set(ids)];
+  const chunks: string[][] = [];
+  for (let i = 0; i < unique.length; i += 50) chunks.push(unique.slice(i, i + 50));
+  return (await Promise.all(chunks.map(c => eventsBatch(c, accessToken)))).flat();
+}
+
+async function eventsBatch(ids: string[], accessToken?: string): Promise<Event[]> {
+  try {
+    const res = await apiFetch<{ events?: RawEvent[] }>(`/api/events/batch?ids=${ids.map(encodeURIComponent).join(',')}`, {}, accessToken);
+    const events = (res.events ?? []).map(normalizeEvent);
+    rememberEvents(events);
+    return events;
+  } catch (err) {
+    // An API without the batch route answers 404 ("batch" isn't an event id): load them one by one
+    if (!(err instanceof ApiError) || err.status !== 404) throw err;
+    const loaded = await Promise.allSettled(ids.map(id => getEvent(id, accessToken)));
+    return loaded.flatMap(r => (r.status === 'fulfilled' ? [r.value] : []));
+  }
+}
+
 export async function createEvent(payload: CreateEventPayload, accessToken: string): Promise<Event> {
   const res = await apiFetch<RawEvent & { event?: RawEvent }>('/api/events', json(payload), accessToken);
   return normalizeEvent(res.event ?? res);

@@ -15,6 +15,13 @@ export class EventsController {
     return this.events.listCached(q);
   }
 
+  /** Several events in one request (`?ids=a,b,c`, up to 50), for pages that hold a list of ids. Unknown ids are skipped. */
+  @OptionalAuth()
+  @Get('events/batch')
+  batch(@Query('ids') ids: string | undefined, @CurrentUser('id') viewerId?: string) {
+    return this.events.batch(ids, viewerId);
+  }
+
   @OptionalAuth()
   @Get('events/:id')
   get(@Param('id') id: string, @CurrentUser('id') viewerId?: string) {

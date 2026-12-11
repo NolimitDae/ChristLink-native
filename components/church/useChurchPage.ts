@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useAuth } from '../../contexts/AuthContext';
-import { getEvent } from '../../lib/api';
+import { getEventsByIds } from '../../lib/api';
 import { getChurch, getChurchEventIds, getChurchRecurring, getOpenShifts, isFollowingChurch } from '../../lib/features';
 import { logger } from '../../lib/logger';
 import type { Church, ChurchRecurringEvent, Event, ServeShift } from '../../lib/types';
@@ -16,12 +16,11 @@ export type ChurchLoad =
 const HOUR = 3_600_000;
 
 /** The server decides what's on the page (linked events and the owner's own, minus ones taken off; series once). */
-async function churchEvents(church: Church): Promise<Event[]> {
-  const ids = await getChurchEventIds(church.id).catch(() => [] as string[]);
-  const loaded = await Promise.allSettled(ids.slice(0, 20).map(id => getEvent(id)));
+async function churchEvents(churchId: string): Promise<Event[]> {
+  const ids = await getChurchEventIds(churchId).catch(() => [] as string[]);
+  const loaded = await getEventsByIds(ids.slice(0, 20));
   const cutoff = Date.now() - 2 * HOUR;
   return loaded
-    .flatMap(r => (r.status === 'fulfilled' ? [r.value] : []))
     .filter(e => e.status !== 'cancelled' && e.status !== 'draft' && (!e.start_date || new Date(e.start_date).getTime() > cutoff))
     .sort((a, b) => (a.start_date ?? '9999').localeCompare(b.start_date ?? '9999'));
 }
@@ -40,7 +39,10 @@ export function useChurchPage(id: string | undefined) {
       return;
     }
     try {
-      // The header (follow state, service times, gatherings) arrives with the church; events and shifts fill in after.
+      // Everything starts at once. The header (follow state, service times, gatherings) arrives with the church;
+      // events and shifts fill in when they land.
+      const eventsP = churchEvents(id).catch(() => [] as Event[]);
+      const shiftsP = getOpenShifts({ churchId: id }).catch(() => [] as ServeShift[]);
       const [church, rec, fol] = await Promise.all([
         getChurch(id),
         getChurchRecurring(id).catch(() => [] as ChurchRecurringEvent[]),
@@ -53,9 +55,9 @@ export function useChurchPage(id: string | undefined) {
       setRecurring(rec);
       setFollowing(fol);
       setState({ kind: 'ready', church });
-      const [evs, sh] = await Promise.allSettled([churchEvents(church), getOpenShifts({ churchId: id })]);
-      setEvents(evs.status === 'fulfilled' ? evs.value : []);
-      setShifts(sh.status === 'fulfilled' ? sh.value.filter(s => new Date(s.ends_at).getTime() > Date.now()) : []);
+      const [evs, sh] = await Promise.all([eventsP, shiftsP]);
+      setEvents(evs);
+      setShifts(sh.filter(s => new Date(s.ends_at).getTime() > Date.now()));
     } catch (err) {
       if (isNotSetUp(err)) setState({ kind: 'notSetUp' });
       else {
