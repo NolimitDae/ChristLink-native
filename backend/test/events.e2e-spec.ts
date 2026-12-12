@@ -236,4 +236,19 @@ describe('Events, RSVP and forum (e2e)', () => {
     await http.delete(`/api/events/${copyId}`).set(as('host')).expect(200, { success: true, action: 'cancelled' });
     await http.delete(`/api/events/${eventId}`).set(as('host')).expect(200, { success: true, action: 'deleted' });
   });
+
+  it('batch: several events in one request, in order, drafts only for their host', async () => {
+    const pub = await http.post('/api/events').set(as('host')).send({ name: 'Batch A', city: 'Austin' }).expect(200);
+    await http.patch(`/api/events/${pub.body.id}/publish`).set(as('host')).expect(200);
+    const draft = await http.post('/api/events').set(as('host')).send({ name: 'Batch draft' }).expect(200);
+    const ids = [draft.body.id, randomUUID(), 'nope', pub.body.id].join(',');
+
+    const anon = await http.get(`/api/events/batch?ids=${ids}`).expect(200);
+    expect(anon.body.events.map((e: { name: string }) => e.name)).toEqual(['Batch A']);
+    expect(anon.body.events[0]).toMatchObject({ host_name: 'User host', ticket_types: [], confirmed_rsvps: 0 });
+
+    const host = await http.get(`/api/events/batch?ids=${ids}`).set(as('host')).expect(200);
+    expect(host.body.events.map((e: { name: string }) => e.name)).toEqual(['Batch draft', 'Batch A']);
+    expect((await http.get('/api/events/batch').expect(200)).body).toEqual({ events: [] });
+  });
 });
