@@ -1275,3 +1275,16 @@ skeletons for seconds, and "Draft — pending legal review" on the terms.
 - Church page: its events load in one request instead of one per event, and start at the same time as the church
   (was church → ids → each event). Profile saved events: one request instead of one per saved event.
 - Test: open a church with linked events and Profile → Saved; both should fill in noticeably faster.
+
+## 2026-12-18 — Instagram (@christlinksocial): bio, two weeks of posts, ads research
+No app or backend code changed. Marketing work only.
+- Profile: @christlinksocial had 15 followers, no name and no bio. A name, bio and link are drafted, ready to paste.
+- Posts: 9 feed posts and 2 stories designed in Canva (Christ Link's colors and fonts) for Dec 19 to Jan 1, with
+  captions and event links. They use the four live events (Christmas Party, DW Bible Study, Solemn Assembly,
+  Crossover Service). All of them are on one private claude.ai page with copy buttons.
+- Ads research: Meta ad library, US, running ads from faith apps, worship tours and churches, ranked by days
+  running. Summary and test ads are on a second private page. Main point: get more local hosts listing events before
+  paying for attendee ads.
+- Not done: nothing was posted. Instagram can't be posted to from a cloud session, and the user's computer
+  (Davids-Legion) doesn't offer folders to cloud sessions. Post by hand or schedule in Meta Business Suite.
+- Test: event short links in the captions (christlinksocial.com/e/...) open the right event on a phone.
