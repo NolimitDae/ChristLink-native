@@ -1285,6 +1285,10 @@ No app or backend code changed. Marketing work only.
 - Ads research: Meta ad library, US, running ads from faith apps, worship tours and churches, ranked by days
   running. Summary and test ads are on a second private page. Main point: get more local hosts listing events before
   paying for attendee ads.
+- Ad creatives: 5 Meta ads (7 images, feed 4:5 and story 9:16) in Canva, with copy, links with utm tags, audience,
+  budget and dates on a third private page. Run now: church hosts (links to /host) and Crossover Service (Dec 28-31).
+  Wait: "near you this week", "less scrolling" and "new in town" need 10+ local events or churches first; two of them
+  show example event cards that must be swapped for real ones.
 - Not done: nothing was posted. Instagram can't be posted to from a cloud session, and the user's computer
   (Davids-Legion) doesn't offer folders to cloud sessions. Post by hand or schedule in Meta Business Suite.
 - Test: event short links in the captions (christlinksocial.com/e/...) open the right event on a phone.
