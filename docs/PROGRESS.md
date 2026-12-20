@@ -1289,6 +1289,11 @@ No app or backend code changed. Marketing work only.
   budget and dates on a third private page. Run now: church hosts (links to /host) and Crossover Service (Dec 28-31).
   Wait: "near you this week", "less scrolling" and "new in town" need 10+ local events or churches first; two of them
   show example event cards that must be swapped for real ones.
+- Ad creatives, round two (user found round one too plain): rebuilt all 5 as code (HTML rendered to 1080x1350 and
+  1080x1920) with AI-generated photos from Canva, the real app's event screen, a group-chat style variant for the
+  Crossover Service, and two 15-second videos (Crossover countdown, hosts). Same private page, now with full-size
+  downloads. Canva's AI credits ran out mid-way; the photos are AI-generated, not from the church. Not done: no sound
+  on the videos (add music in Ads Manager); ads 2 to 4 still show example events.
 - Not done: nothing was posted. Instagram can't be posted to from a cloud session, and the user's computer
   (Davids-Legion) doesn't offer folders to cloud sessions. Post by hand or schedule in Meta Business Suite.
 - Test: event short links in the captions (christlinksocial.com/e/...) open the right event on a phone.
