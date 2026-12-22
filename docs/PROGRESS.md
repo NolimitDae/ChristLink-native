@@ -1298,6 +1298,8 @@ No app or backend code changed. Marketing work only.
   6 ads in that style in Christ Link gold: real 3D renders made with three.js in the headless browser (gold 2027, ticket,
   map pin, toggle switch, key, and the logo mark extruded from assets/brand/mark-on-dark.svg), feed + story sizes and a
   6-second motion loop each. Same private ads page; round two's countdown video and group chat kept as extras.
+  Copied to the user's Google Drive, folder "Christ Link ads": ready-to-run files, extras, an "Ad copy and settings"
+  doc, and the source files (ad.html + render scripts + README) to redraw the ads later.
 - Not done: nothing was posted. Instagram can't be posted to from a cloud session, and the user's computer
   (Davids-Legion) doesn't offer folders to cloud sessions. Post by hand or schedule in Meta Business Suite.
 - Test: event short links in the captions (christlinksocial.com/e/...) open the right event on a phone.
