@@ -1294,6 +1294,10 @@ No app or backend code changed. Marketing work only.
   Crossover Service, and two 15-second videos (Crossover countdown, hosts). Same private page, now with full-size
   downloads. Canva's AI credits ran out mid-way; the photos are AI-generated, not from the church. Not done: no sound
   on the videos (add music in Ads Manager); ads 2 to 4 still show example events.
+- Ad creatives, round three: the user sent a reference grid (black, neon yellow, glossy 3D objects, glass cards). Rebuilt
+  6 ads in that style in Christ Link gold: real 3D renders made with three.js in the headless browser (gold 2027, ticket,
+  map pin, toggle switch, key, and the logo mark extruded from assets/brand/mark-on-dark.svg), feed + story sizes and a
+  6-second motion loop each. Same private ads page; round two's countdown video and group chat kept as extras.
 - Not done: nothing was posted. Instagram can't be posted to from a cloud session, and the user's computer
   (Davids-Legion) doesn't offer folders to cloud sessions. Post by hand or schedule in Meta Business Suite.
 - Test: event short links in the captions (christlinksocial.com/e/...) open the right event on a phone.
