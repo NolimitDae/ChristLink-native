@@ -260,13 +260,17 @@ export default function EventDetailScreen() {
   };
 
   const taps = useRef(0);
+  const sheetOpen = useRef(false);
+  useEffect(() => {
+    sheetOpen.current = sheet !== null;
+  }, [sheet]);
   // Live: who's going, spots and tickets left, and any change the host makes
   useLive(async () => {
-    if (!id || loadState !== 'ready' || rsvpBusy) return;
+    if (!id || loadState !== 'ready' || rsvpBusy || sheet) return;
     const before = taps.current;
     const [ev, ppl, sh] = await Promise.allSettled([getEvent(id, token), getEventAttendees(id, token), getOpenShifts({ eventId: id })]);
-    // RSVP'd or bought meanwhile: this answer may predate it, the next one won't
-    if (taps.current !== before) return;
+    // RSVP'd or bought meanwhile (this answer may predate it), or a sheet such as checkout is open: leave it alone
+    if (taps.current !== before || sheetOpen.current) return;
     if (ev.status === 'fulfilled') setEvent(ev.value);
     if (ppl.status === 'fulfilled') setPeople(ppl.value);
     if (sh.status === 'fulfilled') setShifts(sh.value);

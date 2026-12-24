@@ -20,6 +20,7 @@ import { StatsRow } from '../../components/profile/StatsRow';
 import { PinnedPrayerCard, ProfileVerseCard } from '../../components/profile/VerseCard';
 import { ProfileDetails } from '../../components/profile/ProfileDetails';
 import { SongCard } from '../../components/music/SongCard';
+import { usePhotoPicker } from '../../components/photo/usePhotoPicker';
 import { uploadProfileImage } from '../../components/profile/uploadProfileImage';
 import { useTabBarClearance } from '../../components/TabBar';
 
@@ -94,10 +95,11 @@ export default function MyProfileScreen() {
     setRefreshing(false);
   };
 
+  const { pick: pickPhoto, cropper } = usePhotoPicker();
   const pick = async (kind: 'banner' | 'avatar') => {
     if (!token) return;
     try {
-      if (!(await uploadProfileImage(kind, token, () => setUploading(kind)))) return;
+      if (!(await uploadProfileImage(kind, token, pickPhoto, () => setUploading(kind)))) return;
       await refreshProfile();
       refreshSetup();
       showToast(kind === 'banner' ? 'Banner updated' : 'Photo updated', 'success');
@@ -249,6 +251,7 @@ export default function MyProfileScreen() {
       </Animated.ScrollView>
       <CompactTitleBar title="Profile" scrollY={scrollY} onPress={scrollToTop} />
 
+      {cropper}
       <EditProfileSheet visible={editing} onClose={() => setEditing(false)} profile={profile} token={token} onSaved={async () => {
           await refreshProfile();
           refreshSetup();

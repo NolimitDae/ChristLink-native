@@ -9,6 +9,7 @@ import { useToast } from '../../contexts/ToastContext';
 import { SETUP_GROUPS, SETUP_STEP_COPY, setupProgress, setupSummary } from '../../lib/gettingStarted';
 import type { GettingStarted, SetupStepId } from '../../lib/types';
 import { AppIcon } from '../icons/AppIcon';
+import { usePhotoPicker } from '../photo/usePhotoPicker';
 import { uploadProfileImage } from '../profile/uploadProfileImage';
 import { AppText, Card, ProgressBar } from '../ui';
 
@@ -23,6 +24,7 @@ export function SetupChecklist({ status, onEditProfile }: { status: GettingStart
   const { session, refreshProfile } = useAuth();
   const { refresh, hide } = useGettingStarted();
   const { showToast } = useToast();
+  const { pick, cropper } = usePhotoPicker();
   const [uploading, setUploading] = useState<SetupStepId | null>(null);
   const done = new Map(status.steps.map(x => [x.id, x.done]));
 
@@ -40,7 +42,7 @@ export function SetupChecklist({ status, onEditProfile }: { status: GettingStart
     if (!token) return;
     try {
       const kind = action.kind === 'cover' ? 'banner' : 'avatar';
-      if (!(await uploadProfileImage(kind, token, () => setUploading(id)))) return;
+      if (!(await uploadProfileImage(kind, token, pick, () => setUploading(id)))) return;
       await refreshProfile();
       showToast(kind === 'banner' ? 'Cover photo added' : 'Profile photo added', 'success');
       await refresh();
@@ -53,6 +55,7 @@ export function SetupChecklist({ status, onEditProfile }: { status: GettingStart
 
   return (
     <Card style={s.card}>
+      {cropper}
       <View style={s.head}>
         <View style={{ flex: 1, gap: 2 }}>
           <AppText variant="title3">Get set up</AppText>

@@ -10,7 +10,7 @@ import { SongCard } from '../music/SongCard';
 import { SongPicker } from '../music/SongPicker';
 import { errorMessage } from './errors';
 import type { StepProps } from './eventDraft';
-import { pickImage } from './pickImage';
+import { usePhotoPicker, type FramedPhoto } from '../photo/usePhotoPicker';
 import { PollEditor } from '../event/EventPolls';
 
 const TYPES = EVENT_TYPES.filter(x => x !== 'All');
@@ -49,12 +49,18 @@ export function CreateBasics({ draft, update, errors, token, editing }: StepProp
   const [galleryBusy, setGalleryBusy] = useState(false);
   const [pickingSong, setPickingSong] = useState(false);
 
-  const addCover = async () => {
+  const { pick, adjust, cropper } = usePhotoPicker();
+  /** The cover chosen on this visit, uncropped, so it can be reframed without choosing it again. */
+  const [coverPhoto, setCoverPhoto] = useState<{ photo: FramedPhoto; url: string } | null>(null);
+  const reframe = coverPhoto && coverPhoto.url === draft.cover_url ? coverPhoto.photo : null;
+
+  const addCover = async (again?: FramedPhoto | null) => {
     try {
-      const img = await pickImage({ aspect: [16, 9], quality: 0.8 });
+      const img = await (again ? adjust(again, 'cover') : pick('cover'));
       if (!img) return;
       setCoverBusy(true);
-      const { url } = await uploadEventImage(img.dataUrl, 'cover', token);
+      const { url } = await uploadEventImage(img.dataUrl, 'cover', token, img.crop);
+      setCoverPhoto({ photo: img, url });
       update({ cover_url: url });
     } catch (err) {
       showToast(errorMessage(err, 'Cover upload failed'), 'error');
@@ -65,10 +71,10 @@ export function CreateBasics({ draft, update, errors, token, editing }: StepProp
 
   const addGallery = async () => {
     try {
-      const img = await pickImage({ quality: 0.75 });
+      const img = await pick('photo');
       if (!img) return;
       setGalleryBusy(true);
-      const { url } = await uploadEventImage(img.dataUrl, 'gallery', token);
+      const { url } = await uploadEventImage(img.dataUrl, 'gallery', token, img.crop);
       update({ gallery_urls: [...draft.gallery_urls, url].slice(0, MAX_GALLERY) });
     } catch (err) {
       showToast(errorMessage(err, 'Photo upload failed'), 'error');
@@ -110,9 +116,9 @@ export function CreateBasics({ draft, update, errors, token, editing }: StepProp
       </View>
 
       <View>
-        <Label hint="16:9 works best. Shown on cards and the event page.">Cover photo</Label>
+        <Label hint="Any photo or poster works: you choose what shows after picking it.">Cover photo</Label>
         <Pressable
-          onPress={addCover}
+          onPress={() => addCover()}
           disabled={coverBusy}
           accessibilityRole="button"
           accessibilityLabel={draft.cover_url ? 'Change cover photo' : 'Add cover photo'}
@@ -135,11 +141,10 @@ export function CreateBasics({ draft, update, errors, token, editing }: StepProp
           ) : null}
         </Pressable>
         {draft.cover_url ? (
-          <Pressable onPress={() => update({ cover_url: null })} accessibilityRole="button" hitSlop={10} style={{ alignSelf: 'flex-start', marginTop: 8, minHeight: 32, justifyContent: 'center' }}>
-            <AppText variant="caption" tone="danger">
-              Remove cover
-            </AppText>
-          </Pressable>
+          <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+            {reframe ? <Button title="Adjust framing" icon="crop-outline" variant="secondary" size="sm" disabled={coverBusy} onPress={() => addCover(reframe)} /> : null}
+            <Button title="Remove cover" variant="ghost" size="sm" disabled={coverBusy} onPress={() => update({ cover_url: null })} />
+          </View>
         ) : null}
       </View>
 
@@ -178,6 +183,7 @@ export function CreateBasics({ draft, update, errors, token, editing }: StepProp
           onPress={() => setPickingSong(true)}
           style={{ alignSelf: 'flex-start' }}
         />
+        {cropper}
         <SongPicker visible={pickingSong} onClose={() => setPickingSong(false)} onDone={song => update({ song })} initial={draft.song} title="Event song" />
       </View>
 

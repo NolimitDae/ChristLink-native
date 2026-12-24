@@ -126,7 +126,7 @@ export class EventsController {
   @Post('upload-event-image')
   @HttpCode(200)
   uploadEventImage(@CurrentUser('id') userId: string, @Body() body: LooseBody) {
-    return this.events.upload('events', userId, body?.dataUrl);
+    return this.events.upload('events', userId, body?.dataUrl, body?.crop);
   }
 
   @Post('upload-forum-image')

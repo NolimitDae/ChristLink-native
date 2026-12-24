@@ -176,6 +176,7 @@ export function PrayerWall({ bottomPad, onScroll = onScrollTabBar }: { bottomPad
     loadingMore.current = true;
     try {
       const rows = await getPrayerWall(filter, last.created_at);
+      edits.current += 1;
       setLists(prev => {
         const list = prev[listKey]?.prayers ?? [];
         const seen = new Set(list.map(p => p.id));

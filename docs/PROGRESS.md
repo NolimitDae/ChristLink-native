@@ -1276,6 +1276,22 @@ skeletons for seconds, and "Draft — pending legal review" on the terms.
   (was church → ids → each event). Profile saved events: one request instead of one per saved event.
 - Test: open a church with linked events and Profile → Saved; both should fill in noticeably faster.
 
+## 2026-12-24: photo cropping and framing
+
+**Changed**
+- Choosing a photo opens a framing screen (`components/photo/PhotoCropper.tsx`): drag, pinch or +/- to zoom. Used for
+  profile photos, profile and church banners, church logos, event covers, gallery photos, shared-event flyers and
+  Community posts (Original, Square, Portrait, Wide). Banners, logos and event photos have "Fit whole photo", which keeps
+  a whole poster on a blurred backdrop. Event photos mark the middle square the event page shows.
+- "Adjust framing" reopens an event cover or flyer chosen on this visit; Community photos can be adjusted before posting.
+- The server cuts the photo (`crop` on the upload routes, `storage.service.ts`), so no new app build is needed. Uploads
+  accept up to 10 MB and get 90 s on slow signal. Flyer reading still reads the whole flyer.
+
+**Not done**: photos uploaded earlier can't be reframed (only the cut version is kept); choose the photo again.
+
+**Test on an iPhone**: change a profile photo and an event cover; the framing screen must open after the photo library
+closes. Try a photo taken sideways and a tall poster.
+
 ## 2026-12-24: Prayer Wall flashes, live updates
 
 **Changed**
@@ -1283,7 +1299,7 @@ skeletons for seconds, and "Draft — pending legal review" on the terms.
   for the first time keeps the current list and shows skeletons only if loading takes over 0.4 s. A late answer for a
   filter you left can't replace the one you're on. Feed and Prayer Wall also keep their lists when switching between them.
 - Live updates (`hooks/useLive.ts`): open screens refresh quietly. Every 15 s: Feed, Prayer Wall, open replies, event page,
-  notifications, sales, check-in count. Every 30 s: Discover, Events, Serve, Tickets, member profiles. Every 60 s: church
+  tickets and passes (they turn to "Checked in"), notifications, sales, check-in count. Every 30 s: Discover, Events, Serve, Tickets, member profiles. Every 60 s: church
   pages, own profile, host dashboard. Also on returning to a screen or the app. Stops in the background. New posts and
   prayers wait behind a "2 new posts" button when someone is scrolled down.
 - A failed refresh no longer empties RSVPs (Tickets), plans and church events (Discover) or the host dashboard.

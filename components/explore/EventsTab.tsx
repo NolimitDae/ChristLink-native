@@ -65,11 +65,11 @@ export function EventsTab({ initialType, bottomInset, onScroll = onScrollTabBar 
       signal: controller.signal,
       ...(near ? { lat: near.lat, lng: near.lng, radius: 50 } : {}),
     };
-    setError(null);
     const unfiltered = !debounced && category === 'All' && price === 'any' && !online && !near;
     getEvents(params)
       .then(res => {
         setEvents(res.events);
+        setError(null);
         if (unfiltered) writeCache(EVENTS_DEFAULT_KEY, res.events);
       })
       .catch(err => {
@@ -139,7 +139,10 @@ export function EventsTab({ initialType, bottomInset, onScroll = onScrollTabBar 
       {events === null && !error ? (
         <ListSkeleton rows={5} />
       ) : error && events === null ? (
-        <EmptyState art="offline" title="We couldn’t load events" body={error} actionLabel="Try again" onAction={() => setReloadKey(k => k + 1)} />
+        <EmptyState art="offline" title="We couldn’t load events" body={error} actionLabel="Try again" onAction={() => {
+            setError(null);
+            setReloadKey(k => k + 1);
+          }} />
       ) : (
         <FlatList
           data={visible}
