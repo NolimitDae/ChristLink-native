@@ -1283,3 +1283,11 @@ skeletons for seconds, and "Draft — pending legal review" on the terms.
   prayers never link, including your own.
 - Not done: pictures in event forums still don't open profiles.
 - Test on a phone: a long prayer opens and closes; long-pressing a reply still reports it.
+
+## 2026-12-24 — Reminders all arrived at once
+- "Remind me daily for a week" sent every reminder immediately. The local notification trigger had no `type: 'date'`, and
+  Expo treats that as "send now"; a type cast hid it. Event (24h/1h), serve shift and church visit reminders had the same bug.
+- Fixed with one typed `triggerAt()` in lib/notifications.ts; `reminder-schedule.test.ts` runs Expo's own trigger parsing.
+- Reminders set before this fix already fired and are not re-created: people need to set prayer reminders again, and
+  existing RSVPs/shifts/visits have no upcoming local reminder.
+- Test on a phone: set a week of prayer reminders; nothing should arrive now, and one should arrive at 9am.

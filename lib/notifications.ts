@@ -84,6 +84,14 @@ export async function registerForPushNotifications(prompt = false): Promise<stri
 }
 
 /**
+ * Fires once at `date`. The `type` is required: without it Expo sends the notification immediately (a week of prayer
+ * reminders once arrived all together). Keep this typed, no casts, so the compiler catches a missing field.
+ */
+function triggerAt(date: Date): Notifications.DateTriggerInput {
+  return { type: Notifications.SchedulableTriggerInputTypes.DATE, date, channelId: 'default' };
+}
+
+/**
  * Local reminders scheduled on the device (24h and 1h before an event, 24h and 2h before a Serve shift).
  * These work without a push server and are cancelled when the RSVP or sign-up is cancelled.
  */
@@ -109,7 +117,7 @@ export async function scheduleReminders(
           body: h >= 24 ? 'Tomorrow — see you there.' : `Starts in ${h === 1 ? 'one hour' : `${h} hours`}.`,
           data,
         },
-        trigger: { date: new Date(at), channelId: 'default' } as Notifications.NotificationTriggerInput,
+        trigger: triggerAt(new Date(at)),
       });
       ids.push(id);
     }
@@ -185,7 +193,7 @@ export async function schedulePrayerReminders(
     ids.push(
       await Notifications.scheduleNotificationAsync({
         content: { ...content, data: { prayerId: prayer.id } },
-        trigger: { date: at, channelId: 'default' } as Notifications.NotificationTriggerInput,
+        trigger: triggerAt(at),
       }),
     );
   }
