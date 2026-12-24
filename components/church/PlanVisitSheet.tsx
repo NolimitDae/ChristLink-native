@@ -7,6 +7,7 @@ import { useToast } from '../../contexts/ToastContext';
 import { addToCalendar } from '../../lib/calendar';
 import { openInMaps } from '../../lib/maps';
 import { scheduleReminders } from '../../lib/notifications';
+import { visitReminder } from './visitReminder';
 import { haptic } from '../../lib/haptics';
 import { FeatureError, planChurchVisit } from '../../lib/features';
 import { logger } from '../../lib/logger';
@@ -86,7 +87,8 @@ export function PlanVisitSheet({ visible, onClose, church, address, options, sha
         notes: 'First visit — arrive 10 minutes early to find parking and a seat.',
         url: shareUrl,
       });
-      await scheduleReminders(`visit:${church.id}`, `${choice.title} at ${church.name}`, start, [24, 2], { churchId: church.id });
+      const r = visitReminder(church, choice.title, start);
+      await scheduleReminders(r.key, r.title, r.start, r.hoursBefore, r.data);
       if (result !== 'canceled') {
         haptic.success();
         showToast(

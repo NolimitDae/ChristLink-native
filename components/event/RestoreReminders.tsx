@@ -2,26 +2,28 @@ import { useEffect } from 'react';
 import { useAppData } from '../../contexts/AppDataContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { getSession } from '../../lib/session';
-import { restoreEventReminders } from './reminders';
+import { restoreReminders } from '../../lib/restoreReminders';
 
 /** Long enough for the first screen's own requests to go first. */
 const DELAY_MS = 4000;
 
-/** Once per launch (and sign-in): puts back missing event reminders, unless the member turned event reminders off. */
+/** Once per launch (and sign-in): puts back missing reminders, except the kinds the member turned off in Settings. */
 export function RestoreReminders() {
   const { session } = useAuth();
   const { settings, settingsStatus } = useAppData();
   const userId = session?.user.id;
-  const wanted = settingsStatus === 'ready' && settings?.notification_prefs?.reminders !== false;
+  const ready = settingsStatus === 'ready';
+  const events = ready && settings?.notification_prefs?.reminders !== false;
+  const serve = ready && settings?.notification_prefs?.serve !== false;
 
   useEffect(() => {
-    if (!userId || !wanted) return;
+    if (!userId || !(events || serve)) return;
     const timer = setTimeout(() => {
       const now = getSession();
-      if (now?.user.id === userId) restoreEventReminders(userId, now.accessToken);
+      if (now?.user.id === userId) restoreReminders(userId, now.accessToken, { events, serve });
     }, DELAY_MS);
     return () => clearTimeout(timer);
-  }, [userId, wanted]);
+  }, [userId, events, serve]);
 
   return null;
 }

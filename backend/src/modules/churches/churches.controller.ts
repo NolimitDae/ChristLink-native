@@ -62,6 +62,11 @@ export class ChurchesController {
     return this.churches.search(uid, typeof q === 'string' ? q : '', Math.min(Math.max(parseInt(limit ?? '20', 10) || 20, 1), 100));
   }
 
+  @Get('my-visits')
+  myVisits(@CurrentUser('id') uid: string) {
+    return this.churches.myVisits(uid);
+  }
+
   @Get('my-churches')
   mine(@CurrentUser('id') uid: string) {
     return this.churches.mine(uid);

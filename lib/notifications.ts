@@ -91,6 +91,10 @@ function triggerAt(date: Date): Notifications.DateTriggerInput {
   return { type: Notifications.SchedulableTriggerInputTypes.DATE, date, channelId: 'default' };
 }
 
+/** Keys cancelled by the member since the app opened, so a restore already running doesn't set them again. */
+const cancelledKeys = new Set<string>();
+export const wasCancelled = (key: string): boolean => cancelledKeys.has(key);
+
 /**
  * Local reminders scheduled on the device (24h and 1h before an event, 24h and 2h before a Serve shift).
  * These work without a push server and are cancelled when the RSVP or sign-up is cancelled.
@@ -106,6 +110,7 @@ export async function scheduleReminders(
     if ((await notificationPermissionStatus()) !== 'granted') return;
     await ensureAndroidChannel();
     await cancelReminders(key);
+    cancelledKeys.delete(key);
     const start = new Date(startIso).getTime();
     const ids: string[] = [];
     for (const h of offsetsHours) {
@@ -130,6 +135,7 @@ export async function scheduleReminders(
 }
 
 export async function cancelReminders(key: string): Promise<void> {
+  cancelledKeys.add(key);
   const map = await storage.getReminderMap();
   const ids = map[key] ?? [];
   await Promise.all(ids.map(id => Notifications.cancelScheduledNotificationAsync(id).catch(() => undefined)));
