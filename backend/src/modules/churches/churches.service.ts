@@ -357,6 +357,17 @@ export class ChurchesService {
     return visit;
   }
 
+  /** The member's own upcoming visits, soonest first (their phone sets reminders from these). */
+  async myVisits(uid: string) {
+    const rows = await this.prisma.church_visits.findMany({
+      where: { user_id: uid, visit_at: { gte: new Date() }, churches: { hidden: false } },
+      orderBy: { visit_at: 'asc' },
+      take: 50,
+      select: { id: true, church_id: true, visit_at: true, service_label: true, churches: { select: { name: true } } },
+    });
+    return rows.map(({ churches: c, ...v }) => ({ ...v, church_name: c.name }));
+  }
+
   async cancelVisit(uid: string, visitId: string) {
     await this.prisma.church_visits.deleteMany({ where: { id: visitId, user_id: uid } });
     return OK;

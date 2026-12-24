@@ -375,6 +375,10 @@ describe('Native features (e2e)', () => {
     await http.get(`/api/churches/${id}/visits`).set(auth(cat)).expect(403);
     const visitors = await http.get(`/api/churches/${id}/visits`).set(auth(ann)).expect(200);
     expect(visitors.body).toEqual([expect.objectContaining({ id: visit.body.id, party_size: 1, share_contact: true, visitor: expect.objectContaining({ id: cat.id, full_name: 'cat', email: cat.email }) })]);
+    await http.get('/api/my-visits').expect(401);
+    expect((await http.get('/api/my-visits').set(auth(cat)).expect(200)).body)
+      .toEqual([{ id: visit.body.id, church_id: id, visit_at: sunday.toISOString(), service_label: 'Sunday Service', church_name: `${churchName} Grace` }]);
+    expect((await http.get('/api/my-visits').set(auth(ann)).expect(200)).body).toEqual([]);
     await http.delete(`/api/church-visits/${visit.body.id}`).set(auth(ben)).expect(200);
     expect((await http.get(`/api/churches/${id}/visits`).set(auth(ann)).expect(200)).body).toHaveLength(1);
     await http.delete(`/api/church-visits/${visit.body.id}`).set(auth(cat)).expect(200);

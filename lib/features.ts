@@ -341,6 +341,11 @@ export function planChurchVisit(
   return call<ChurchVisit>('planChurchVisit', `/api/churches/${id(churchId)}/visits`, body(input));
 }
 
+/** The member's own upcoming visits, soonest first. */
+export async function getMyVisits(): Promise<(Pick<ChurchVisit, 'id' | 'church_id' | 'visit_at' | 'service_label'> & { church_name: string })[]> {
+  return (await call<Awaited<ReturnType<typeof getMyVisits>> | null>('getMyVisits', '/api/my-visits')) ?? [];
+}
+
 /** Church owner/admin: upcoming visits, soonest first. */
 export async function getChurchVisits(churchId: string): Promise<ChurchVisit[]> {
   return (await call<ChurchVisit[] | null>('getChurchVisits', `/api/churches/${id(churchId)}/visits`)) ?? [];

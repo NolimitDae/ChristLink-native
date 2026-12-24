@@ -171,6 +171,7 @@ const cases: Case[] = [
   ['setFollowChurch (unfollow)', () => f.setFollowChurch('c1', false), 'DELETE', '/api/churches/c1/follow'],
   ['planChurchVisit', () => f.planChurchVisit('c1', { visit_at: '2026-11-08T14:00:00.000Z', party_size: 2 }), 'POST', '/api/churches/c1/visits', { visit_at: '2026-11-08T14:00:00.000Z', party_size: 2 }],
   ['getChurchVisits', () => f.getChurchVisits('c1'), 'GET', '/api/churches/c1/visits'],
+  ['getMyVisits', () => f.getMyVisits(), 'GET', '/api/my-visits'],
   ['cancelChurchVisit', () => f.cancelChurchVisit('v1'), 'DELETE', '/api/church-visits/v1'],
   ['getMyManagedChurches', () => f.getMyManagedChurches(), 'GET', '/api/my-churches'],
   ['getOpenShifts', () => f.getOpenShifts({ churchId: 'c1' }), 'GET', '/api/serve/shifts?church_id=c1'],

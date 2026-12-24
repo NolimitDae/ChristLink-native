@@ -98,6 +98,7 @@ Response shapes equal what the Supabase RPC / table query returned (see the SQL 
 | isFollowingChurch / setFollowChurch | `GET /api/churches/:id/follow` → `{ following }`, `POST` / `DELETE /api/churches/:id/follow` |
 | getMyManagedChurches | `GET /api/my-churches` |
 | planChurchVisit / cancelChurchVisit | `POST /api/churches/:id/visits { visit_at, service_label?, party_size? 1–20, note?, share_contact? }` (upsert per service; owner gets a `church_visit` push the first time), `DELETE /api/church-visits/:id` (own) |
+| getMyVisits | `GET /api/my-visits` → own upcoming visits `{ id, church_id, church_name, visit_at, service_label }` (the phone restores reminders from these) |
 | getChurchVisits | `GET /api/churches/:id/visits` (owner/admin) → upcoming visits with `visitor { id, full_name, avatar_*, email }` — email only when `share_contact` |
 | getOpenShifts | `GET /api/serve/shifts?church_id=&event_id=` (public) |
 | signUpForShift / cancelSignup | `POST /api/serve/shifts/:id/signup` → `{ id, code }`, `POST /api/serve/signups/:id/cancel` |

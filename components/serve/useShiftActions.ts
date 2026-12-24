@@ -5,6 +5,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { useToast } from '../../contexts/ToastContext';
 import { cancelSignup, signUpForShift } from '../../lib/features';
 import { cancelReminders, scheduleReminders } from '../../lib/notifications';
+import { shiftReminder } from './shiftReminder';
 import { haptic } from '../../lib/haptics';
 import type { ServeShift } from '../../lib/types';
 import { errorMessage } from '../church/churchFormat';
@@ -16,8 +17,6 @@ export function isMyShift(shift: ServeShift): boolean {
 export function spotsLeft(shift: ServeShift): number {
   return Math.max(0, shift.spots - shift.taken);
 }
-
-const reminderKey = (shiftId: string) => `serve:${shiftId}`;
 
 /** Sign-up and cancel flows for Serve shifts; `onChange` applies the optimistic patch to the caller's list. */
 export function useShiftActions(onChange: (shiftId: string, patch: Partial<ServeShift>) => void) {
@@ -43,9 +42,8 @@ export function useShiftActions(onChange: (shiftId: string, patch: Partial<Serve
         });
         haptic.success();
         showToast(`You're signed up to serve as ${shift.role_name}`, 'success');
-        await scheduleReminders(reminderKey(shift.shift_id), `${shift.role_name} shift`, shift.starts_at, [24, 2], {
-          shiftId: shift.shift_id,
-        });
+        const r = shiftReminder(shift);
+        await scheduleReminders(r.key, r.title, r.start, r.hoursBefore, r.data);
         return true;
       } catch (err) {
         haptic.error();
@@ -71,7 +69,7 @@ export function useShiftActions(onChange: (shiftId: string, patch: Partial<Serve
             setBusyId(shift.shift_id);
             try {
               await cancelSignup(signupId);
-              await cancelReminders(reminderKey(shift.shift_id));
+              await cancelReminders(shiftReminder(shift).key);
               onChange(shift.shift_id, {
                 my_status: 'cancelled',
                 my_code: null,

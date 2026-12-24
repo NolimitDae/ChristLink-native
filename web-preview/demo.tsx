@@ -195,6 +195,7 @@ const routes: [string, RegExp, Handler][] = [
     state.churches.push(row);
     return row;
   }],
+  ['GET', /^\/my-visits$/, () => []],
   ['GET', /^\/my-churches$/, () => []],
   ['GET', /^\/churches\/([^/]+)$/, ([id]) => state.churches.find(c => c.id === id) ?? null],
   ['GET', /^\/churches\/([^/]+)\/recurring$/, ([id]) => D.RECURRING.filter(r => r.church_id === id)],
