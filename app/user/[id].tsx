@@ -263,7 +263,7 @@ export default function PublicProfileScreen() {
             <SectionHeader title="Prayers" />
             <View style={{ paddingHorizontal: t.space.md }}>
               {prayers.slice(0, 5).map(p => (
-                <PrayerCard key={p.id} prayer={p} onPray={pray} onMarkAnswered={() => undefined} onMenu={reportPrayer} />
+                <PrayerCard key={p.id} prayer={p} onPray={pray} onMarkAnswered={() => undefined} onMenu={reportPrayer} linkAuthor={false} />
               ))}
             </View>
           </View>

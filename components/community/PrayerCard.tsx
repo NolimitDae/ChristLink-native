@@ -1,5 +1,6 @@
 import React, { memo, useRef, useState } from 'react';
 import { Animated, Pressable, View } from 'react-native';
+import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { makeStyles, useTheme } from '../../contexts/ThemeContext';
 import { timeAgo } from '../../lib/format';
@@ -8,24 +9,31 @@ import { haptic } from '../../lib/haptics';
 import type { Prayer } from '../../lib/types';
 import { Avatar } from '../Avatar';
 import { AppText, Button, IconButton, LightBurst } from '../ui';
+import { ExpandableText } from './ExpandableText';
 import { RollingNumber } from './RollingNumber';
 import { AppIcon } from '../icons/AppIcon';
+import { PRAYER_LINES, TESTIMONY_LINES } from './masonry';
 
 interface PrayerCardProps {
   prayer: Prayer;
   onPray: (prayer: Prayer) => void;
   onMarkAnswered: (prayer: Prayer) => void;
   onMenu: (prayer: Prayer) => void;
+  /** Off on the author's own profile page, where the link would open the same page again */
+  linkAuthor?: boolean;
 }
 
-export const PrayerCard = memo(function PrayerCard({ prayer, onPray, onMarkAnswered, onMenu }: PrayerCardProps) {
+export const PrayerCard = memo(function PrayerCard({ prayer, onPray, onMarkAnswered, onMenu, linkAuthor = true }: PrayerCardProps) {
   const t = useTheme();
   const s = useStyles();
+  const router = useRouter();
   const glow = useRef(new Animated.Value(0)).current;
   const [burst, setBurst] = useState(0);
   const answered = !!prayer.answered_at;
   const anonymous = prayer.is_anonymous || !prayer.author_name;
   const name = anonymous ? 'Anonymous' : prayer.author_name ?? 'Member';
+  const authorId = linkAuthor && !anonymous ? prayer.author_id : null;
+  const whose = anonymous ? 'this prayer' : `${name}'s prayer`;
 
   const pray = () => {
     if (prayer.has_prayed) return;
@@ -53,36 +61,40 @@ export const PrayerCard = memo(function PrayerCard({ prayer, onPray, onMarkAnswe
         ) : null}
         <View style={s.body}>
           <View style={s.header}>
-            {anonymous ? (
-              <View style={s.anon} accessibilityLabel="Anonymous">
-                <Ionicons name="person" size={14} color={t.c.textFaint} />
+            <Pressable
+              onPress={authorId ? () => router.push(`/user/${authorId}`) : undefined}
+              disabled={!authorId}
+              accessibilityRole={authorId ? 'button' : undefined}
+              accessibilityLabel={authorId ? `View ${name}'s profile` : undefined}
+              style={({ pressed }) => [s.author, { opacity: pressed ? 0.7 : 1 }]}
+            >
+              {anonymous ? (
+                <View style={s.anon} accessibilityLabel="Anonymous">
+                  <Ionicons name="person" size={14} color={t.c.textFaint} />
+                </View>
+              ) : (
+                <Avatar uri={prayer.author_avatar_url} name={name} color={prayer.author_avatar_color} size={28} />
+              )}
+              <View style={{ flex: 1 }}>
+                <AppText variant="caption" numberOfLines={1}>
+                  {name}
+                </AppText>
+                <AppText variant="caption" tone="faint" style={{ fontSize: 11 }}>
+                  {timeAgo(prayer.created_at)}
+                </AppText>
               </View>
-            ) : (
-              <Avatar uri={prayer.author_avatar_url} name={name} color={prayer.author_avatar_color} size={28} />
-            )}
-            <View style={{ flex: 1 }}>
-              <AppText variant="caption" numberOfLines={1}>
-                {name}
-              </AppText>
-              <AppText variant="caption" tone="faint" style={{ fontSize: 11 }}>
-                {timeAgo(prayer.created_at)}
-              </AppText>
-            </View>
+            </Pressable>
             <IconButton icon="ellipsis-horizontal" label="Prayer options" tone="plain" size={30} color={t.c.textFaint} onPress={() => onMenu(prayer)} />
           </View>
 
-          <AppText variant="callout" numberOfLines={12} style={{ marginTop: t.space.xs }}>
-            {prayer.body}
-          </AppText>
+          <ExpandableText text={prayer.body} lines={PRAYER_LINES} label={whose} style={{ marginTop: t.space.xs }} />
 
           {answered && prayer.testimony ? (
             <View style={s.testimony}>
               <AppText variant="label" tone="gold" style={{ fontSize: 12, lineHeight: 16 }}>
                 Testimony
               </AppText>
-              <AppText variant="caption" tone="muted" numberOfLines={4} style={{ marginTop: 2 }}>
-                {prayer.testimony}
-              </AppText>
+              <ExpandableText text={prayer.testimony} lines={TESTIMONY_LINES} variant="caption" tone="muted" label="the testimony" style={{ marginTop: 2 }} />
             </View>
           ) : null}
 
@@ -151,6 +163,7 @@ const useStyles = makeStyles(t => ({
   },
   body: { padding: t.space.sm },
   header: { flexDirection: 'row', alignItems: 'center', gap: t.space.xs },
+  author: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: t.space.xs, minHeight: 44 },
   anon: {
     width: 28,
     height: 28,

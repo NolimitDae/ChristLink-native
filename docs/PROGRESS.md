@@ -1275,3 +1275,11 @@ skeletons for seconds, and "Draft — pending legal review" on the terms.
 - Church page: its events load in one request instead of one per event, and start at the same time as the church
   (was church → ids → each event). Profile saved events: one request instead of one per saved event.
 - Test: open a church with linked events and Profile → Saved; both should fill in noticeably faster.
+
+## 2026-12-24 — Prayer Wall: read the full prayer, open the author's profile
+- `ExpandableText` (components/community) shows "Read more" / "Show less" only when text is really cut off (it measures).
+  Used for prayers (12 lines) and testimonies (4 lines).
+- Tapping the picture or name on a prayer opens that member's profile; so does the picture on a feed reply. Anonymous
+  prayers never link, including your own.
+- Not done: pictures in event forums still don't open profiles.
+- Test on a phone: a long prayer opens and closes; long-pressing a reply still reports it.

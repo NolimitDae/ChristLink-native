@@ -98,19 +98,27 @@ export function RepliesThread({ postId, onCountChange, onReportReply }: RepliesT
         </AppText>
       ) : null}
       {visible.map(r => (
-        <Pressable
-          key={r.id}
-          onLongPress={() => {
-            haptic.medium();
-            onReportReply(r);
-          }}
-          delayLongPress={350}
-          accessibilityLabel={`Reply from ${r.profiles?.full_name ?? 'someone'}: ${r.content}`}
-          accessibilityHint="Long press to report"
-          style={{ flexDirection: 'row', gap: t.space.xs }}
-        >
-          <Avatar uri={r.profiles?.avatar_url} name={r.profiles?.full_name} color={r.profiles?.avatar_color} size={28} />
-          <View style={{ flex: 1, backgroundColor: t.c.surface2, borderRadius: t.radius.md, paddingHorizontal: 12, paddingVertical: 8 }}>
+        <View key={r.id} style={{ flexDirection: 'row', gap: t.space.xs }}>
+          <Pressable
+            onPress={() => router.push(`/user/${r.user_id}`)}
+            disabled={!r.user_id}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel={`View ${r.profiles?.full_name ?? 'member'}'s profile`}
+            style={({ pressed }) => ({ alignSelf: 'flex-start', opacity: pressed ? 0.7 : 1 })}
+          >
+            <Avatar uri={r.profiles?.avatar_url} name={r.profiles?.full_name} color={r.profiles?.avatar_color} size={28} />
+          </Pressable>
+          <Pressable
+            onLongPress={() => {
+              haptic.medium();
+              onReportReply(r);
+            }}
+            delayLongPress={350}
+            accessibilityLabel={`Reply from ${r.profiles?.full_name ?? 'someone'}: ${r.content}`}
+            accessibilityHint="Long press to report"
+            style={{ flex: 1, backgroundColor: t.c.surface2, borderRadius: t.radius.md, paddingHorizontal: 12, paddingVertical: 8 }}
+          >
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
               <AppText variant="caption" style={{ flexShrink: 1 }} numberOfLines={1}>
                 {r.profiles?.full_name ?? 'Member'}
@@ -122,8 +130,8 @@ export function RepliesThread({ postId, onCountChange, onReportReply }: RepliesT
             <AppText variant="callout" style={{ marginTop: 2 }}>
               {r.content}
             </AppText>
-          </View>
-        </Pressable>
+          </Pressable>
+        </View>
       ))}
       {session ? (
         <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: t.space.xs }}>
