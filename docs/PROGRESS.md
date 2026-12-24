@@ -1276,6 +1276,25 @@ skeletons for seconds, and "Draft — pending legal review" on the terms.
   (was church → ids → each event). Profile saved events: one request instead of one per saved event.
 - Test: open a church with linked events and Profile → Saved; both should fill in noticeably faster.
 
+## 2026-12-24: Prayer Wall flashes, live updates
+
+**Changed**
+- Prayer Wall: switching filters no longer flashes skeletons. Each filter keeps its list for the session; a filter opened
+  for the first time keeps the current list and shows skeletons only if loading takes over 0.4 s. A late answer for a
+  filter you left can't replace the one you're on. Feed and Prayer Wall also keep their lists when switching between them.
+- Live updates (`hooks/useLive.ts`): open screens refresh quietly. Every 15 s: Feed, Prayer Wall, open replies, event page,
+  notifications, sales, check-in count. Every 30 s: Discover, Events, Serve, Tickets, member profiles. Every 60 s: church
+  pages, own profile, host dashboard. Also on returning to a screen or the app. Stops in the background. New posts and
+  prayers wait behind a "2 new posts" button when someone is scrolled down.
+- A failed refresh no longer empties RSVPs (Tickets), plans and church events (Discover) or the host dashboard.
+- Backend: request limits count per signed-in member, not per address, so a church on one Wi-Fi doesn't hit them
+  (`common/member-throttler.guard.ts`). Signed-out requests and `/api/auth/*` stay per address.
+
+**Not done**: this is polling, not a push connection, so changes take up to 15-60 s (public event lists up to 30 s more,
+server cache). The churches list and map don't refresh by themselves.
+
+**Test on a phone**: tap quickly through the Prayer Wall filters; with two phones, pray or post on one and watch the other.
+
 ## 2026-12-24 — Prayer Wall: read the full prayer, open the author's profile
 - `ExpandableText` (components/community) shows "Read more" / "Show less" only when text is really cut off (it measures).
   Used for prayers (12 lines) and testimonies (4 lines).

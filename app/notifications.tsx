@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { FlatList, RefreshControl, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
+import { LIVE, useLive } from '../hooks/useLive';
 import { useAuth } from '../contexts/AuthContext';
 import { useGettingStarted } from '../contexts/GettingStartedContext';
 import { makeStyles, useTheme } from '../contexts/ThemeContext';
@@ -71,6 +72,22 @@ export default function NotificationsScreen() {
       setBadgeCount(0);
     });
   }, [token, load]);
+
+  useLive(
+    async () => {
+      if (!token) return;
+      const list = await getNotifications(token);
+      // Marked read as they arrive, but the new-item tint stays until the page is opened again
+      setItems(prev => {
+        const unseen = new Set((prev ?? []).filter(n => !n.read).map(n => n.id));
+        return list.map(n => (unseen.has(n.id) ? { ...n, read: false } : n));
+      });
+      setFailed(null);
+      if (list.some(n => !n.read)) await markAllNotificationsRead(token);
+    },
+    LIVE.fast,
+    !!token,
+  );
 
   const refresh = async () => {
     setRefreshing(true);

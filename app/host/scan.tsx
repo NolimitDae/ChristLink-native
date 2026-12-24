@@ -4,6 +4,7 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CameraView, useCameraPermissions, type BarcodeScanningResult } from 'expo-camera';
 import { Ionicons } from '@expo/vector-icons';
+import { LIVE, useLive } from '../../hooks/useLive';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { getAttendance, getMyEvents, verifyTicket } from '../../lib/api';
@@ -94,6 +95,9 @@ export default function ScanScreen() {
       })
       .catch(() => setEvents([]));
   }, [serveMode, token, pickerOpen, eventId, eventName]);
+
+  // The count moves as other people at the door check guests in
+  useLive(async () => setAttendance(await getAttendance(eventId as string, token as string)), LIVE.fast, !!eventId && !!token && !serveMode);
 
   const signal = (outcome: Outcome) => {
     if (outcome === 'ok') haptic.success();

@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Animated, RefreshControl, View } from 'react-native';
 import { useRouter } from 'expo-router';
+import { LIVE, useLive } from '../../hooks/useLive';
 import { useAuth } from '../../contexts/AuthContext';
 import { useAppData } from '../../contexts/AppDataContext';
 import { useTheme } from '../../contexts/ThemeContext';
@@ -54,6 +55,8 @@ export default function MyProfileScreen() {
     const ids = [...savedIds];
     setSaved(await getEventsByIds(ids, token).catch(() => []));
   }, [savedIds, token]);
+
+  useLive(refreshProfile, LIVE.slow, !!token && !editing);
 
   const loadHosted = useCallback(async () => {
     if (!token) return;

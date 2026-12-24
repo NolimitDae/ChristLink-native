@@ -1,8 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, RefreshControl, StyleSheet, useWindowDimensions, View } from 'react-native';
-import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import { LIVE, useLive } from '../../hooks/useLive';
 import { makeStyles, useTheme } from '../../contexts/ThemeContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { useAppData } from '../../contexts/AppDataContext';
@@ -64,15 +65,16 @@ export default function TicketsScreen() {
         getMyTickets(token),
         getMyRsvps(token).catch(err => {
           logger.warn('RSVPs not loaded', { error: String(err) });
-          return { rsvps: [] as RSVP[] };
+          return null;
         }),
       ]);
       setTickets(tk.tickets);
-      setRsvps(rs.rsvps);
+      // RSVPs that didn't load keep what's shown
+      if (rs) setRsvps(rs.rsvps);
       setFromCache(false);
       hasData.current = true;
       storage.setCachedTickets(tk.tickets);
-      storage.setCachedRsvps(rs.rsvps);
+      if (rs) storage.setCachedRsvps(rs.rsvps);
     } catch (err) {
       logger.warn('Tickets not loaded; using saved copy', { error: String(err) });
       if (!hasData.current) {
@@ -85,11 +87,12 @@ export default function TicketsScreen() {
     }
   }, [token]);
 
-  useFocusEffect(
-    useCallback(() => {
-      load();
-    }, [load]),
-  );
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  // Also reloads whenever the tab comes back into view
+  useLive(load, LIVE.normal, !!token);
 
   // Web checkout: payment methods that leave for the bank return here (?payment_intent=…&redirect_status=…).
   // Confirm like the in-app sheet does after a payment (the webhook stays the source of truth), then reload.

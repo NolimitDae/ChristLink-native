@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Animated, RefreshControl, ScrollView, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
+import { Alert, Animated, RefreshControl, ScrollView, View, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useAuth } from '../../contexts/AuthContext';
 import { useAppData } from '../../contexts/AppDataContext';
@@ -20,6 +20,10 @@ import { useTabBarClearance } from '../TabBar';
 import { onScrollTabBar } from '../../lib/tabBarMotion';
 import { LoadError } from '../LoadError';
 import { loadFailure, type LoadFailure } from '../../lib/loadFailure';
+import { mergeFirstPage, splitArrivals } from '../../lib/liveList';
+import { LIVE, useLive } from '../../hooks/useLive';
+import { NewItemsPill } from './NewItemsPill';
+import { peekMember, putMember } from '../../lib/memberCache';
 
 const FILTERS: readonly PrayerFilter[] = ['all', 'church', 'friends', 'answered', 'mine'];
 const FILTER_LABELS: Record<PrayerFilter, string> = {
@@ -31,8 +35,19 @@ const FILTER_LABELS: Record<PrayerFilter, string> = {
 };
 const MAX = 1000;
 const PAGE = 30;
+/** Scrolled less than this counts as being at the top of the list. */
+const AT_TOP = 40;
 /** Start fetching the next page this far (px) before the bottom. */
 const LOAD_AHEAD = 600;
+/** A filter opened for the first time keeps the current list this long before showing skeletons, so quick loads don't flash. */
+const SKELETON_AFTER_MS = 400;
+const CACHE_KEY = 'prayers';
+
+interface PrayerList {
+  prayers: Prayer[];
+  hasMore: boolean;
+}
+type PrayerLists = Record<string, PrayerList | undefined>;
 
 function errorMessage(err: unknown, fallback: string): string {
   return err instanceof Error && err.message ? err.message : fallback;
@@ -50,13 +65,16 @@ export function PrayerWall({ bottomPad, onScroll = onScrollTabBar }: { bottomPad
   const { refresh: refreshSetup } = useGettingStarted();
   const report = useReport();
   const [filter, setFilter] = useState<PrayerFilter>('all');
-  const [prayers, setPrayers] = useState<Prayer[] | null>(null);
+  const userId = session?.user.id;
+  // One list per filter, kept for the session: a filter seen before shows at once and refreshes behind
+  const [lists, setLists] = useState<PrayerLists>(() => peekMember<PrayerLists>(userId, CACHE_KEY) ?? {});
   const [notSetUp, setNotSetUp] = useState(false);
   const [failed, setFailed] = useState<LoadFailure | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [menuPrayer, setMenuPrayer] = useState<Prayer | null>(null);
-  const [hasMore, setHasMore] = useState(false);
   const loadingMore = useRef(false);
+  const [arrived, setArrived] = useState<{ key: string; rows: Prayer[] }>({ key: '', rows: [] });
+  const edits = useRef(0);
   const [reminders, setReminders] = useState<Set<string>>(new Set());
 
   const [composeOpen, setComposeOpen] = useState(false);
@@ -73,26 +91,54 @@ export function PrayerWall({ bottomPad, onScroll = onScrollTabBar }: { bottomPad
   const gated = !session;
   const noChurch = filter === 'church' && !!session && !settings?.home_church_id;
 
-  const load = useCallback(async () => {
-    if (gated || noChurch) {
-      setPrayers([]);
-      return;
+  const listKey = filter === 'church' ? `church:${settings?.home_church_id ?? ''}` : filter;
+  const activeKey = useRef(listKey);
+  activeKey.current = listKey;
+  const current = lists[listKey];
+  const hasMore = !!current?.hasMore;
+  // The last list that had loaded, shown while a new filter is on its way
+  const [settled, setSettled] = useState<{ key: string; filter: PrayerFilter } | null>(null);
+  const [slowKey, setSlowKey] = useState<string | null>(null);
+  const held = !current && slowKey !== listKey && settled ? lists[settled.key] : undefined;
+  const heldPrayers = (current ?? held)?.prayers ?? null;
+  const prayers = useMemo(() => (gated || noChurch ? [] : heldPrayers), [gated, noChurch, heldPrayers]);
+  const shownFilter = held && settled ? settled.filter : filter;
+
+  useEffect(() => {
+    if (current) {
+      setSettled({ key: listKey, filter });
+      setSlowKey(null);
+      return undefined;
     }
+    const timer = setTimeout(() => setSlowKey(listKey), SKELETON_AFTER_MS);
+    return () => clearTimeout(timer);
+  }, [current, listKey, filter]);
+
+  useEffect(() => {
+    putMember(userId, CACHE_KEY, lists);
+  }, [userId, lists]);
+
+  const load = useCallback(async () => {
+    if (gated || noChurch) return;
     try {
       const rows = await getPrayerWall(filter);
-      setPrayers(rows);
-      setHasMore(rows.length >= PAGE);
+      edits.current += 1;
+      setArrived({ key: '', rows: [] });
+      // Saved under its own filter, so a slow answer never replaces the list someone has moved on to
+      setLists(prev => ({ ...prev, [listKey]: { prayers: rows, hasMore: rows.length >= PAGE } }));
+      if (activeKey.current !== listKey) return;
       setFailed(null);
       setNotSetUp(false);
     } catch (err) {
+      if (activeKey.current !== listKey) return;
       if (err instanceof FeatureError && err.notSetUp) setNotSetUp(true);
       else setFailed(loadFailure(err));
-      setPrayers(prev => prev ?? []);
+      setLists(prev => (prev[listKey] ? prev : { ...prev, [listKey]: { prayers: [], hasMore: false } }));
     }
-  }, [filter, gated, noChurch]);
+  }, [filter, listKey, gated, noChurch]);
 
   useEffect(() => {
-    setPrayers(null);
+    setFailed(null);
     load();
   }, [load]);
 
@@ -125,21 +171,56 @@ export function PrayerWall({ bottomPad, onScroll = onScrollTabBar }: { bottomPad
 
   // Older prayers, by created_at cursor, when scrolling near the bottom
   const loadMore = async () => {
-    const last = prayers?.[prayers.length - 1];
+    const last = current?.prayers[current.prayers.length - 1];
     if (!hasMore || loadingMore.current || !last || gated || noChurch) return;
     loadingMore.current = true;
     try {
       const rows = await getPrayerWall(filter, last.created_at);
-      setPrayers(prev => {
-        const seen = new Set((prev ?? []).map(p => p.id));
-        return [...(prev ?? []), ...rows.filter(p => !seen.has(p.id))];
+      setLists(prev => {
+        const list = prev[listKey]?.prayers ?? [];
+        const seen = new Set(list.map(p => p.id));
+        return { ...prev, [listKey]: { prayers: [...list, ...rows.filter(p => !seen.has(p.id))], hasMore: rows.length >= PAGE } };
       });
-      setHasMore(rows.length >= PAGE);
     } catch {
       // Keep what's shown; scrolling again retries
     } finally {
       loadingMore.current = false;
     }
+  };
+
+  // Live: new counts, answers and deletions appear in place; new prayers slip in at the top, or wait behind a button when
+  // someone is reading further down
+  const scroller = useRef<ScrollViewInstance>(null);
+  const scrollY = useRef(0);
+  const waiting = arrived.key === listKey ? arrived.rows.filter(p => !p.author_id || !blockedIds.has(p.author_id)) : [];
+
+  const liveRefresh = async () => {
+    if (gated || noChurch || !current || loadingMore.current) return;
+    const before = edits.current;
+    const rows = await getPrayerWall(filter);
+    // Something was tapped or loaded meanwhile: this answer may predate it, the next one won't
+    if (edits.current !== before || loadingMore.current || activeKey.current !== listKey) return;
+    const merged = mergeFirstPage(current.prayers, rows, PAGE);
+    const split = splitArrivals(current.prayers, merged);
+    const hold = scrollY.current > AT_TOP && split.arrived.length > 0;
+    setArrived({ key: listKey, rows: hold ? split.arrived : [] });
+    setLists(prev => ({
+      ...prev,
+      [listKey]: { prayers: hold ? split.known : merged, hasMore: rows.length < PAGE ? false : (prev[listKey]?.hasMore ?? true) },
+    }));
+    setFailed(null);
+  };
+  useLive(liveRefresh, LIVE.fast, !gated);
+
+  const showArrived = () => {
+    scroller.current?.scrollTo({ y: 0, animated: !t.reduceMotion });
+    setLists(prev => {
+      const list = prev[listKey];
+      if (!list) return prev;
+      const seen = new Set(list.prayers.map(p => p.id));
+      return { ...prev, [listKey]: { ...list, prayers: [...arrived.rows.filter(p => !seen.has(p.id)), ...list.prayers] } };
+    });
+    setArrived({ key: '', rows: [] });
   };
 
   const refresh = async () => {
@@ -148,10 +229,17 @@ export function PrayerWall({ bottomPad, onScroll = onScrollTabBar }: { bottomPad
     setRefreshing(false);
   };
 
-  const update = useCallback(
-    (id: string, fn: (p: Prayer) => Prayer) => setPrayers(prev => prev?.map(p => (p.id === id ? fn(p) : p)) ?? prev),
-    [],
-  );
+  // A prayer can be under several filters: change (or, with null, remove) it in all of them
+  const update = useCallback((id: string, fn: (p: Prayer) => Prayer | null) => {
+    edits.current += 1;
+    setLists(prev => {
+      const next: PrayerLists = {};
+      for (const [k, l] of Object.entries(prev)) {
+        if (l) next[k] = { ...l, prayers: l.prayers.flatMap(p => (p.id === id ? fn(p) ?? [] : [p])) };
+      }
+      return next;
+    });
+  }, []);
 
   const onPray = useCallback(
     async (prayer: Prayer) => {
@@ -230,7 +318,7 @@ export function PrayerWall({ bottomPad, onScroll = onScrollTabBar }: { bottomPad
           try {
             await deletePrayer(prayer.id);
             cancelReminders(prayerReminderKey(prayer.id)).catch(() => undefined);
-            setPrayers(prev => prev?.filter(p => p.id !== prayer.id) ?? prev);
+            update(prayer.id, () => null);
             showToast('Prayer deleted', 'success');
           } catch (err) {
             showToast(errorMessage(err, 'Could not delete prayer'), 'error');
@@ -323,7 +411,7 @@ export function PrayerWall({ bottomPad, onScroll = onScrollTabBar }: { bottomPad
       return (
         <EmptyState
           art="prayer"
-          title={filter === 'answered' ? 'No answered prayers yet' : 'No prayers here yet'}
+          title={shownFilter === 'answered' ? 'No answered prayers yet' : 'No prayers here yet'}
           body="Share what's on your heart and let the community pray with you."
           actionLabel="Share a prayer"
           onAction={openCompose}
@@ -345,10 +433,14 @@ export function PrayerWall({ bottomPad, onScroll = onScrollTabBar }: { bottomPad
 
   return (
     <View style={{ flex: 1 }}>
+      <NewItemsPill count={waiting.length} noun="prayer" onPress={showArrived} />
       <ScrollView
+        ref={scroller}
+        testID="prayer-scroll"
         scrollEventThrottle={32}
         onScroll={e => {
           const { contentOffset, layoutMeasurement, contentSize } = e.nativeEvent;
+          scrollY.current = contentOffset.y;
           onScroll(e);
           if (contentOffset.y + layoutMeasurement.height > contentSize.height - LOAD_AHEAD) loadMore();
         }}

@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { FlatList, RefreshControl, ScrollView, StyleSheet, View, type ListRenderItemInfo, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
+import { LIVE, useLive } from '../../hooks/useLive';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useFriendsGoing } from '../../hooks/useFriendsGoing';
 import { getEvents, type GetEventsParams } from '../../lib/api';
@@ -80,6 +81,8 @@ export function EventsTab({ initialType, bottomInset, onScroll = onScrollTabBar 
       });
     return () => controller.abort();
   }, [debounced, category, price, online, near, reloadKey]);
+
+  useLive(async () => setReloadKey(k => k + 1), LIVE.normal);
 
   const visible = useMemo(
     () => (events ?? []).filter(e => !thisWeek || isWithinDays(e.start_date, 7)),

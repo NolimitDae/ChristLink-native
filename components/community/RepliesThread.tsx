@@ -6,6 +6,7 @@ import { useAppData } from '../../contexts/AppDataContext';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useToast } from '../../contexts/ToastContext';
 import { createCommunityReply, getCommunityReplies } from '../../lib/api';
+import { LIVE, useLive } from '../../hooks/useLive';
 import { timeAgo } from '../../lib/format';
 import { haptic } from '../../lib/haptics';
 import type { CommunityReply } from '../../lib/types';
@@ -44,6 +45,19 @@ export function RepliesThread({ postId, onCountChange, onReportReply }: RepliesT
   useEffect(() => {
     load();
   }, [load]);
+
+  // Replies from others appear while the thread is open
+  useLive(
+    async () => {
+      if (!replies || sending) return;
+      const before = replies;
+      const res = await getCommunityReplies(postId, token);
+      setReplies(prev => (prev === before ? res.replies : prev));
+      if (res.replies.length !== before.length) onCountChange(res.replies.length);
+    },
+    LIVE.fast,
+    replies !== null,
+  );
 
   const send = async () => {
     const text = draft.trim();

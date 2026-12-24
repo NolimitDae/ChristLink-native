@@ -61,6 +61,7 @@ import { EventPolls } from '../../../components/event/EventPolls';
 import { SongCard } from '../../../components/music/SongCard';
 import { ChurchLinks } from '../../../components/event/ChurchLinks';
 import { useAttendance } from '../../../components/event/useAttendance';
+import { LIVE, useLive } from '../../../hooks/useLive';
 import { clearEventReminders, setupEventReminders } from '../../../components/event/reminders';
 import { LoadError } from '../../../components/LoadError';
 import { loadFailure, type LoadFailure } from '../../../lib/loadFailure';
@@ -258,6 +259,19 @@ export default function EventDetailScreen() {
     });
   };
 
+  const taps = useRef(0);
+  // Live: who's going, spots and tickets left, and any change the host makes
+  useLive(async () => {
+    if (!id || loadState !== 'ready' || rsvpBusy) return;
+    const before = taps.current;
+    const [ev, ppl, sh] = await Promise.allSettled([getEvent(id, token), getEventAttendees(id, token), getOpenShifts({ eventId: id })]);
+    // RSVP'd or bought meanwhile: this answer may predate it, the next one won't
+    if (taps.current !== before) return;
+    if (ev.status === 'fulfilled') setEvent(ev.value);
+    if (ppl.status === 'fulfilled') setPeople(ppl.value);
+    if (sh.status === 'fulfilled') setShifts(sh.value);
+  }, LIVE.fast);
+
   const onRefresh = async () => {
     setRefreshing(true);
     await Promise.all([load(), loadPeople(), loadShifts(), attendance.refresh()]);
@@ -286,6 +300,7 @@ export default function EventDetailScreen() {
   const rsvp = async () => {
     const tk = requireAuth();
     if (!tk || !event || rsvpBusy) return;
+    taps.current += 1;
     setRsvpBusy(true);
     try {
       const res = await rsvpToEvent(event.id, tk);
@@ -313,6 +328,7 @@ export default function EventDetailScreen() {
       repost ? 'Still going' : 'Keep RSVP',
       repost ? 'Not going' : 'Cancel RSVP',
       async () => {
+        taps.current += 1;
         setRsvpBusy(true);
         try {
           await cancelRsvp(event.id, tk);
@@ -333,6 +349,7 @@ export default function EventDetailScreen() {
   };
 
   const onPurchased = (_code: string | undefined, qty: number) => {
+    taps.current += 1;
     setEvent(e => (e ? { ...e, going_count: e.going_count + qty } : e));
     attendance.refresh();
     celebrate('Ticket purchased');
