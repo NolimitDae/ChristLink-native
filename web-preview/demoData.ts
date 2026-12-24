@@ -26,6 +26,7 @@ const ev = (n: number, o: Row): Row => ({
   is_paid: false,
   forum_enabled: true,
   ticket_types: [],
+  host_church: { id: 'cccccccc-0000-4000-8000-000000000001', name: 'Hope Church Atlanta', logo_url: null, verified: true },
   host_name: people.hope.full_name,
   host_avatar_color: people.hope.avatar_color,
   host_role: 'verified',

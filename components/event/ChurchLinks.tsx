@@ -12,7 +12,7 @@ import { ChurchLogo } from '../church/ChurchRow';
  * Host only: for each church the host runs, whether this event shows on that church's page, with a button to add it
  * or take it off. Renders nothing for hosts who don't run a church.
  */
-export function ChurchLinks({ eventId, repeating }: { eventId: string; repeating?: boolean }) {
+export function ChurchLinks({ eventId, repeating, onChange }: { eventId: string; repeating?: boolean; onChange?: () => void }) {
   const t = useTheme();
   const { showToast } = useToast();
   const [links, setLinks] = useState<EventChurchLink[]>([]);
@@ -39,6 +39,7 @@ export function ChurchLinks({ eventId, repeating }: { eventId: string; repeating
       else await linkEventToChurch(c.id, eventId);
       setLinks(prev => prev.map(x => (x.id === c.id ? { ...x, shown: !c.shown } : x)));
       haptic.success();
+      onChange?.();
       showToast(c.shown ? `Removed from ${c.name}’s page` : `Added to ${c.name}’s page`, 'success');
     } catch (err) {
       haptic.error();

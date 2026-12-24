@@ -77,6 +77,18 @@ export async function geocodeAddress(parts: unknown[]): Promise<{ lat: number; l
   return null;
 }
 
+/**
+ * The church an event is hosted by, or null. It must be a church the host runs, with the event on its page: linked to it,
+ * or (a host's events show there by default) not taken off it. A host of several churches needs a link, or it's a guess.
+ */
+const HOST_CHURCH = Prisma.sql`
+  (select json_build_object('id', c.id, 'name', c.name, 'logo_url', c.logo_url, 'verified', c.verified)
+     from public.churches c left join public.church_events ce on ce.church_id = c.id and ce.event_id = e.id
+    where c.claimed_by = e.host_id and not c.hidden and not e.is_repost
+      and (ce.event_id is not null or (not e.hidden_from_church
+        and (select count(*) from public.churches o where o.claimed_by = e.host_id and not o.hidden) = 1))
+    order by ce.created_at nulls last, c.id limit 1)`;
+
 /** The dropped `events_with_details` view: every view column, host fields, ticket_types json, confirmed_rsvps. */
 export function eventsWithDetails(where: Prisma.Sql, tail: Prisma.Sql = Prisma.empty) {
   return Prisma.sql`
@@ -85,6 +97,7 @@ export function eventsWithDetails(where: Prisma.Sql, tail: Prisma.Sql = Prisma.e
       e.address, e.city, e.state, e.zip, e.online_url, e.max_capacity, e.forum_enabled, e.status, e.listing_fee_paid,
       e.listing_payment_id, e.publish_at, e.lat, e.lng, e.created_at, e.updated_at,
       p.full_name as host_name, p.avatar_url as host_avatar, p.avatar_color as host_avatar_color,
+      ${HOST_CHURCH} as host_church,
       coalesce((select json_agg(t.* order by t.sort_order, t.price_cents) from public.ticket_types t
                  where t.event_id = e.id), '[]'::json) as ticket_types,
       (select count(*) from public.rsvps r where r.event_id = e.id and r.status = 'confirmed')::int as confirmed_rsvps,

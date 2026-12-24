@@ -1276,6 +1276,14 @@ skeletons for seconds, and "Draft — pending legal review" on the terms.
   (was church → ids → each event). Profile saved events: one request instead of one per saved event.
 - Test: open a church with linked events and Profile → Saved; both should fill in noticeably faster.
 
+## 2026-12-24: church events say "Hosted by" the church
+
+**Changed**: an event on a church's page (linked, or by default because the host runs that church) shows "Hosted by" with
+the church's name and logo and opens the church page. The API sends it as `host_church` (`event-helpers.ts`). Unlinking
+the event shows the person again. A host who runs several churches needs to link the event to one. Reposts are unchanged.
+
+**Test**: open an event you host; link and unlink your church under "Church page" and watch the host line change.
+
 ## 2026-12-24: photo cropping and framing
 
 **Changed**

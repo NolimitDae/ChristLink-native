@@ -22,7 +22,6 @@ import type { Event, ForumMessage, PersonSummary, ServeShift } from '../../../li
 import { useFriendsGoing } from '../../../hooks/useFriendsGoing';
 import { useReport } from '../../../components/ReportSheet';
 import { useShareCard } from '../../../components/ShareCard';
-import { Avatar } from '../../../components/Avatar';
 import {
   AppText,
   Badge,
@@ -59,6 +58,7 @@ import { peekEvent } from '../../../lib/eventCache';
 import { SeriesDates } from '../../../components/event/SeriesDates';
 import { EventPolls } from '../../../components/event/EventPolls';
 import { SongCard } from '../../../components/music/SongCard';
+import { HostRow } from '../../../components/event/HostRow';
 import { ChurchLinks } from '../../../components/event/ChurchLinks';
 import { useAttendance } from '../../../components/event/useAttendance';
 import { LIVE, useLive } from '../../../hooks/useLive';
@@ -423,7 +423,6 @@ export default function EventDetailScreen() {
   const ticketQty = myTickets.reduce((n, tk) => n + tk.quantity, 0);
   const friends = friendsMap[event.id];
   const showBar = !cancelled && (published || isHost);
-  const hostVerified = event.host_role === 'verified' || event.host_role === 'admin';
   // Shared from another platform: the "host" is the member who shared it; tickets and sign-ups stay on the original
   const repost = !!event.is_repost;
   const links = repostLinks(event);
@@ -644,22 +643,7 @@ export default function EventDetailScreen() {
             {event.name}
           </AppText>
           {!cancelled ? <TimingBadge start={event.start_date} end={event.end_date} style={{ marginTop: t.space.xs }} /> : null}
-          <Pressable
-            onPress={() => router.push(`/user/${event.host_id}`)}
-            accessibilityRole="button"
-            accessibilityLabel={`${repost ? 'Shared' : 'Hosted'} by ${event.host_name ?? (repost ? 'a member' : 'host')}${hostVerified && !repost ? ', verified host' : ''}. View profile`}
-            style={({ pressed }) => [s.hostRow, { opacity: pressed ? 0.7 : 1 }]}
-          >
-            <Avatar uri={event.host_avatar_url} name={event.host_name} color={event.host_avatar_color} size={36} />
-            <AppText variant="callout" tone="muted" style={{ flexShrink: 1 }} numberOfLines={1}>
-              {repost ? 'Shared by' : 'Hosted by'}{' '}
-              <AppText variant="bodyStrong" style={{ fontSize: 14 }}>
-                {event.host_name ?? (repost ? 'a member' : 'a Christ Link host')}
-              </AppText>
-            </AppText>
-            {hostVerified && !repost ? <Ionicons name="checkmark-circle" size={16} color={t.c.goldText} accessibilityLabel="Verified" /> : null}
-            <Ionicons name="chevron-forward" size={16} color={t.c.textFaint} />
-          </Pressable>
+          <HostRow event={event} />
           {repost && event.organizer_name ? (
             <AppText variant="callout" tone="muted" style={{ marginTop: t.space.xs }}>
               Hosted by{' '}
@@ -728,7 +712,7 @@ export default function EventDetailScreen() {
 
         {isHost && !repost && event.status !== 'draft' ? (
           <View style={s.section}>
-            <ChurchLinks eventId={event.id} repeating={!!event.series_id} />
+            <ChurchLinks eventId={event.id} repeating={!!event.series_id} onChange={load} />
           </View>
         ) : null}
 
@@ -912,7 +896,6 @@ const useStyles = makeStyles(t => ({
     marginBottom: t.space.md,
   },
   planRow: { flexDirection: 'row', flexWrap: 'wrap', gap: t.space.xs, marginTop: t.space.sm },
-  hostRow: { flexDirection: 'row', alignItems: 'center', gap: t.space.xs, marginTop: t.space.md, minHeight: 44, alignSelf: 'flex-start' },
   section: { marginTop: t.space.lg },
   joinLink: { flexDirection: 'row', alignItems: 'center', gap: t.space.xs, marginHorizontal: t.space.md, marginTop: t.space.sm, minHeight: 44 },
   topBar: { position: 'absolute', top: 0, left: 0, right: 0 },
