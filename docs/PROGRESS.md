@@ -1307,6 +1307,8 @@ No app or backend code changed. Marketing work only.
 - Daily carousels: 7 engagement carousels (one per weekday: church-team tips, verses, this-or-that, how-to, visitor
   tips, winter ideas, weekly prayers), 56 slides on brand, captions and a Jan 2-8 schedule, in Drive folder
   "Christ Link daily carousels" with the generator. Verse text only from lib/verses.ts (WEB).
+  TikTok versions (1080x1920, text kept clear of TikTok's buttons) and TikTok captions are in its "TikTok (9x16)"
+  subfolder. Shoutrrr can't post to TikTok; use TikTok Studio's scheduler or Buffer.
 - Not done: nothing was posted. Instagram can't be posted to from a cloud session, and the user's computer
   (Davids-Legion) doesn't offer folders to cloud sessions. Post by hand or schedule in Meta Business Suite.
 - Test: event short links in the captions (christlinksocial.com/e/...) open the right event on a phone.
