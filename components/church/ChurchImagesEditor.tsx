@@ -8,7 +8,7 @@ import { haptic } from '../../lib/haptics';
 import type { Church } from '../../lib/types';
 import { AppText, Button } from '../ui';
 import { errorMessage } from '../host/errors';
-import { pickImage } from '../host/pickImage';
+import { usePhotoPicker } from '../photo/usePhotoPicker';
 import { ChurchLogo } from './ChurchRow';
 
 type Kind = 'logo' | 'banner';
@@ -22,6 +22,8 @@ export function ChurchImagesEditor({ church, token, onChange }: { church: Church
   const [banner, setBanner] = useState(church.banner_url ?? null);
   const [busy, setBusy] = useState<Kind | null>(null);
 
+  const { pick, cropper } = usePhotoPicker();
+
   const save = async (kind: Kind, url: string | null) => {
     await updateChurch(church.id, { [FIELD[kind]]: url } as Partial<Church>);
     (kind === 'logo' ? setLogo : setBanner)(url);
@@ -30,10 +32,10 @@ export function ChurchImagesEditor({ church, token, onChange }: { church: Church
 
   const choose = async (kind: Kind) => {
     try {
-      const img = await pickImage({ aspect: kind === 'logo' ? [1, 1] : [3, 1], quality: 0.8 });
+      const img = await pick(kind);
       if (!img) return;
       setBusy(kind);
-      const { url } = await uploadEventImage(img.dataUrl, 'cover', token);
+      const { url } = await uploadEventImage(img.dataUrl, 'cover', token, img.crop);
       await save(kind, url);
       haptic.success();
       showToast(kind === 'logo' ? 'Logo updated' : 'Banner updated', 'success');
@@ -57,6 +59,7 @@ export function ChurchImagesEditor({ church, token, onChange }: { church: Church
 
   return (
     <View style={{ gap: t.space.md }}>
+      {cropper}
       <View style={{ gap: t.space.xs }}>
         <AppText variant="label">Banner</AppText>
         <View style={[styles.banner, { backgroundColor: t.c.surface2, borderRadius: t.radius.lg, borderColor: t.c.border }]}>
@@ -89,6 +92,6 @@ export function ChurchImagesEditor({ church, token, onChange }: { church: Church
 }
 
 const styles = StyleSheet.create({
-  banner: { aspectRatio: 3, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', padding: 16, borderWidth: StyleSheet.hairlineWidth },
+  banner: { aspectRatio: 2.6, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', padding: 16, borderWidth: StyleSheet.hairlineWidth },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
 });

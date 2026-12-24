@@ -60,6 +60,11 @@ Never commit directly to `main`. Work on a branch, open a PR, test on a phone, t
   `host_avatar`→`host_avatar_url`, `confirmed_rsvps`→`going_count`, `ticket_types[].sold`→`tickets_sold`).
 - Avatar colors from the web can be CSS gradients; always render through `components/Avatar.tsx` / `lib/color.ts`.
 - Money is integer cents everywhere. Fee math lives in `lib/fees.ts` and must match the server (tests pin it).
+- Open screens refresh themselves with `useLive` (`hooks/useLive.ts`: `LIVE.fast/normal/slow`; stops in the background). The
+  refresh must be quiet: no skeleton or spinner, keep what's shown on failure, and drop an answer that started before a tap.
+  Signed-in lists shown again on return use `lib/memberCache.ts` (memory only, cleared when the account changes).
+- Photos: pick with `usePhotoPicker` (`components/photo/`) and send `crop` with the upload; the server cuts them (`lib/crop.ts`
+  and `cropImage` in the backend must agree). Don't use the system picker's crop: on iOS it is square only.
 - Payment and other non-idempotent requests are never auto-retried (`apiFetch` retries GETs only).
 - After a successful PaymentSheet payment, always call `confirmTicketByIntent` (confirm-by-intent fallback); the
   webhook stays the source of truth.

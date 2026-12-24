@@ -122,6 +122,8 @@ export interface Event {
   host_avatar_url?: string;
   host_avatar_color?: string;
   host_role?: string;
+  /** The host's church when the event is on its page: shown as the host instead of the person. */
+  host_church?: Pick<Church, 'id' | 'name' | 'logo_url' | 'verified'> | null;
   /** Confirmed RSVPs + tickets, normalized from the API's `confirmed_rsvps`. */
   going_count: number;
   ticket_types: TicketType[];

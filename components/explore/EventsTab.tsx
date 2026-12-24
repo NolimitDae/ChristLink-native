@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { FlatList, RefreshControl, ScrollView, StyleSheet, View, type ListRenderItemInfo, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
+import { LIVE, useLive } from '../../hooks/useLive';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useFriendsGoing } from '../../hooks/useFriendsGoing';
 import { getEvents, type GetEventsParams } from '../../lib/api';
@@ -64,11 +65,11 @@ export function EventsTab({ initialType, bottomInset, onScroll = onScrollTabBar 
       signal: controller.signal,
       ...(near ? { lat: near.lat, lng: near.lng, radius: 50 } : {}),
     };
-    setError(null);
     const unfiltered = !debounced && category === 'All' && price === 'any' && !online && !near;
     getEvents(params)
       .then(res => {
         setEvents(res.events);
+        setError(null);
         if (unfiltered) writeCache(EVENTS_DEFAULT_KEY, res.events);
       })
       .catch(err => {
@@ -80,6 +81,8 @@ export function EventsTab({ initialType, bottomInset, onScroll = onScrollTabBar 
       });
     return () => controller.abort();
   }, [debounced, category, price, online, near, reloadKey]);
+
+  useLive(async () => setReloadKey(k => k + 1), LIVE.normal);
 
   const visible = useMemo(
     () => (events ?? []).filter(e => !thisWeek || isWithinDays(e.start_date, 7)),
@@ -136,7 +139,10 @@ export function EventsTab({ initialType, bottomInset, onScroll = onScrollTabBar 
       {events === null && !error ? (
         <ListSkeleton rows={5} />
       ) : error && events === null ? (
-        <EmptyState art="offline" title="We couldn’t load events" body={error} actionLabel="Try again" onAction={() => setReloadKey(k => k + 1)} />
+        <EmptyState art="offline" title="We couldn’t load events" body={error} actionLabel="Try again" onAction={() => {
+            setError(null);
+            setReloadKey(k => k + 1);
+          }} />
       ) : (
         <FlatList
           data={visible}

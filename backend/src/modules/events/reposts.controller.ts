@@ -32,7 +32,7 @@ export class RepostsController {
   @HttpCode(200)
   @Throttle(PREVIEW_LIMIT)
   flyer(@CurrentUser('id') userId: string, @Body() body: LooseBody) {
-    return this.reposts.flyer(userId, body?.dataUrl);
+    return this.reposts.flyer(userId, body?.dataUrl, body?.crop);
   }
 
   @Patch(':id')

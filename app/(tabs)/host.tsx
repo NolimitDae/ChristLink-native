@@ -1,7 +1,8 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Alert, Animated, Platform, RefreshControl, View } from 'react-native';
-import { useFocusEffect, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { LIVE, useLive } from '../../hooks/useLive';
 import { makeStyles, useTheme } from '../../contexts/ThemeContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { useToast } from '../../contexts/ToastContext';
@@ -83,18 +84,18 @@ export default function HostTab() {
   const [tab, setTab] = useState<Tab>('upcoming');
   const [sheetEvent, setSheetEvent] = useState<Event | null>(null);
   const [actionBusy, setActionBusy] = useState(false);
-  const loaded = useRef(false);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (quiet = false) => {
     if (!token || !user) {
       setLoading(false);
       return;
     }
-    setError(null);
+    if (!quiet) setError(null);
     const [evRes, statRes] = await Promise.allSettled([getMyEvents(token), getHostStats(user.id)]);
     if (statRes.status === 'fulfilled') setStats(statRes.value);
     if (evRes.status === 'rejected') {
-      setError(errorMessage(evRes.reason, 'Could not load your events.'));
+      // A background refresh that fails keeps the dashboard as it is
+      if (!quiet) setError(errorMessage(evRes.reason, 'Could not load your events.'));
       setLoading(false);
       return;
     }
@@ -102,8 +103,8 @@ export default function HostTab() {
     // sharer's profile and their own page
     const list = evRes.value.events.filter(e => !e.is_repost);
     setEvents(list);
+    setError(null);
     setLoading(false);
-    loaded.current = true;
 
     const paid = bucket(list)
       .upcoming.filter(e => e.is_paid)
@@ -119,11 +120,8 @@ export default function HostTab() {
     load();
   }, [load]);
 
-  useFocusEffect(
-    useCallback(() => {
-      if (loaded.current) load();
-    }, [load]),
-  );
+  // Also reloads whenever the dashboard comes back into view
+  useLive(() => load(true), LIVE.slow, !!token);
 
   const onRefresh = async () => {
     setRefreshing(true);
@@ -305,7 +303,7 @@ export default function HostTab() {
               </View>
             </SkeletonGroup>
           ) : error ? (
-            <EmptyState compact art="calendar" title="Couldn’t load your events" body={error} actionLabel="Try again" onAction={load} />
+            <EmptyState compact art="calendar" title="Couldn’t load your events" body={error} actionLabel="Try again" onAction={() => load()} />
           ) : list.length === 0 ? (
             <EmptyState
               compact

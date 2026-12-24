@@ -212,7 +212,14 @@ describe('Events, RSVP and forum (e2e)', () => {
     await http.post('/api/upload-event-image').set(as('host')).send({ dataUrl: 'nope' }).expect(400, { error: 'Invalid image data.' });
     const put = jest.spyOn(app.get(StorageService), 'putDataUrl').mockResolvedValue('https://files/forum/x.jpg');
     await http.post('/api/upload-forum-image').set(as('host')).send({ dataUrl: 'data:image/jpeg;base64,/9j/' }).expect(200, { url: 'https://files/forum/x.jpg' });
-    expect(put).toHaveBeenCalledWith('forum', users.host.id, 'data:image/jpeg;base64,/9j/');
+    expect(put).toHaveBeenCalledWith('forum', users.host.id, 'data:image/jpeg;base64,/9j/', { crop: undefined });
+    // The framed area reaches storage from every photo upload route
+    const crop = { x: 0.1, y: 0, width: 0.5, height: 1 };
+    const dataUrl = 'data:image/jpeg;base64,/9j/';
+    for (const [route, prefix] of [['event-image', 'events'], ['avatar', 'avatars'], ['banner', 'banners'], ['post-image', 'posts']]) {
+      await http.post(`/api/upload-${route}`).set(as('host')).send({ dataUrl, crop }).expect(200);
+      expect(put).toHaveBeenLastCalledWith(prefix, users.host.id, dataUrl, { crop });
+    }
   });
 
   it('toggle, duplicate, schedule, auto-publish and delete', async () => {

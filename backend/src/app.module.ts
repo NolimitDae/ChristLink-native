@@ -1,6 +1,6 @@
 import { Module } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD } from '@nestjs/core';
-import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { ThrottlerModule } from '@nestjs/throttler';
 import { ThrottlerStorageRedisService } from '@nest-lab/throttler-storage-redis';
 import { REDIS } from './redis';
 import Redis from 'ioredis';
@@ -25,12 +25,14 @@ import { ReportsModule } from './modules/reports/reports.module';
 import { ChurchesModule } from './modules/churches/churches.module';
 import { ServeModule } from './modules/serve/serve.module';
 import { WaitlistModule } from './modules/waitlist/waitlist.module';
+import { MemberThrottlerGuard } from './common/member-throttler.guard';
 import { MusicModule } from './modules/music/music.module';
 
 @Module({
   imports: [
     CoreModule,
-    // Counts live in Redis so every API instance shares them. Keyed by req.ip (real client IP: trust proxy = 1).
+    // Counts live in Redis so every API instance shares them. Keyed by member, or by req.ip when signed out
+    // (common/member-throttler.guard.ts).
     ThrottlerModule.forRootAsync({
       inject: [REDIS],
       useFactory: (redis: Redis) => ({
@@ -64,7 +66,7 @@ import { MusicModule } from './modules/music/music.module';
   ],
   controllers: [HealthController],
   providers: [
-    { provide: APP_GUARD, useClass: ThrottlerGuard },
+    { provide: APP_GUARD, useClass: MemberThrottlerGuard },
     { provide: APP_GUARD, useClass: JwtAuthGuard },
     { provide: APP_FILTER, useClass: HttpExceptionFilter },
   ],

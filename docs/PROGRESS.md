@@ -1275,3 +1275,62 @@ skeletons for seconds, and "Draft — pending legal review" on the terms.
 - Church page: its events load in one request instead of one per event, and start at the same time as the church
   (was church → ids → each event). Profile saved events: one request instead of one per saved event.
 - Test: open a church with linked events and Profile → Saved; both should fill in noticeably faster.
+
+## 2026-12-24: church events say "Hosted by" the church
+
+**Changed**: an event on a church's page (linked, or by default because the host runs that church) shows "Hosted by" with
+the church's name and logo and opens the church page. The API sends it as `host_church` (`event-helpers.ts`). Unlinking
+the event shows the person again. A host who runs several churches needs to link the event to one. Reposts are unchanged.
+
+**Test**: open an event you host; link and unlink your church under "Church page" and watch the host line change.
+
+## 2026-12-24: photo cropping and framing
+
+**Changed**
+- Choosing a photo opens a framing screen (`components/photo/PhotoCropper.tsx`): drag, pinch or +/- to zoom. Used for
+  profile photos, profile and church banners, church logos, event covers, gallery photos, shared-event flyers and
+  Community posts (Original, Square, Portrait, Wide). Banners, logos and event photos have "Fit whole photo", which keeps
+  a whole poster on a blurred backdrop. Event photos mark the middle square the event page shows.
+- "Adjust framing" reopens an event cover or flyer chosen on this visit; Community photos can be adjusted before posting.
+- The server cuts the photo (`crop` on the upload routes, `storage.service.ts`), so no new app build is needed. Uploads
+  accept up to 10 MB and get 90 s on slow signal. Flyer reading still reads the whole flyer.
+
+**Not done**: photos uploaded earlier can't be reframed (only the cut version is kept); choose the photo again.
+
+**Test on an iPhone**: change a profile photo and an event cover; the framing screen must open after the photo library
+closes. Try a photo taken sideways and a tall poster.
+
+## 2026-12-24: Prayer Wall flashes, live updates
+
+**Changed**
+- Prayer Wall: switching filters no longer flashes skeletons. Each filter keeps its list for the session; a filter opened
+  for the first time keeps the current list and shows skeletons only if loading takes over 0.4 s. A late answer for a
+  filter you left can't replace the one you're on. Feed and Prayer Wall also keep their lists when switching between them.
+- Live updates (`hooks/useLive.ts`): open screens refresh quietly. Every 15 s: Feed, Prayer Wall, open replies, event page,
+  tickets and passes (they turn to "Checked in"), notifications, sales, check-in count. Every 30 s: Discover, Events, Serve, Tickets, member profiles. Every 60 s: church
+  pages, own profile, host dashboard. Also on returning to a screen or the app. Stops in the background. New posts and
+  prayers wait behind a "2 new posts" button when someone is scrolled down.
+- A failed refresh no longer empties RSVPs (Tickets), plans and church events (Discover) or the host dashboard.
+- Backend: request limits count per signed-in member, not per address, so a church on one Wi-Fi doesn't hit them
+  (`common/member-throttler.guard.ts`). Signed-out requests and `/api/auth/*` stay per address.
+
+**Not done**: this is polling, not a push connection, so changes take up to 15-60 s (public event lists up to 30 s more,
+server cache). The churches list and map don't refresh by themselves.
+
+**Test on a phone**: tap quickly through the Prayer Wall filters; with two phones, pray or post on one and watch the other.
+
+## 2026-12-24 — Prayer Wall: read the full prayer, open the author's profile
+- `ExpandableText` (components/community) shows "Read more" / "Show less" only when text is really cut off (it measures).
+  Used for prayers (12 lines) and testimonies (4 lines).
+- Tapping the picture or name on a prayer opens that member's profile; so does the picture on a feed reply. Anonymous
+  prayers never link, including your own.
+- Not done: pictures in event forums still don't open profiles.
+- Test on a phone: a long prayer opens and closes; long-pressing a reply still reports it.
+
+## 2026-12-24 — Reminders all arrived at once
+- "Remind me daily for a week" sent every reminder immediately. The local notification trigger had no `type: 'date'`, and
+  Expo treats that as "send now"; a type cast hid it. Event (24h/1h), serve shift and church visit reminders had the same bug.
+- Fixed with one typed `triggerAt()` in lib/notifications.ts; `reminder-schedule.test.ts` runs Expo's own trigger parsing.
+- Reminders set before this fix already fired and are not re-created: people need to set prayer reminders again, and
+  existing RSVPs/shifts/visits have no upcoming local reminder.
+- Test on a phone: set a week of prayer reminders; nothing should arrive now, and one should arrive at 9am.

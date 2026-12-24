@@ -4,7 +4,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { InjectRedis } from '../../redis';
 import { NotificationsService } from '../notifications/notifications.service';
 import { CacheService } from '../../cache/cache.service';
-import { parseDataUrl, StorageService } from '../storage/storage.service';
+import { MAX_UPLOAD_BYTES, parseDataUrl, StorageService } from '../storage/storage.service';
 import { FlyerReaderService } from './flyer-reader';
 import { JsonError } from '../payments/json-error';
 import { dbBadRequest, geocodeAddress, isUuid, sanitizeText, toDate } from './event-helpers';
@@ -55,9 +55,10 @@ export class RepostsService {
    * A flyer photo for the share form: saved as the event's picture and, when flyer reading is set up
    * (flyer-reader.ts), read for the details. `read` tells the app whether anything was filled in.
    */
-  async flyer(userId: string, dataUrl: unknown): Promise<{ preview: Record<string, unknown>; read: boolean }> {
-    const { buffer } = parseDataUrl(dataUrl);
-    const cover_url = await this.storage.putDataUrl('events', userId, dataUrl);
+  async flyer(userId: string, dataUrl: unknown, crop?: unknown): Promise<{ preview: Record<string, unknown>; read: boolean }> {
+    // The whole flyer is read, even when the picture is framed tighter
+    const { buffer } = parseDataUrl(dataUrl, { maxBytes: MAX_UPLOAD_BYTES });
+    const cover_url = await this.storage.putDataUrl('events', userId, dataUrl, { crop });
     let fields: Record<string, unknown> | null = null;
     if (this.flyers.enabled && (await this.underFlyerLimit(userId))) fields = await this.flyers.read(buffer);
     return { preview: { ...(fields ?? {}), cover_url }, read: !!fields };

@@ -22,8 +22,8 @@ export class CommunityService {
   ) {}
 
   /** Stores a post photo (resized to WebP like other public images) at posts/<user>/; returns its public URL. */
-  async uploadImage(userId: string, dataUrl: unknown) {
-    return { url: await this.storage.putDataUrl(POST_IMAGE_PREFIX, userId, dataUrl) };
+  async uploadImage(userId: string, dataUrl: unknown, crop?: unknown) {
+    return { url: await this.storage.putDataUrl(POST_IMAGE_PREFIX, userId, dataUrl, { crop }) };
   }
 
   /** Authors the viewer blocked (store rule: blocked users' content is hidden from the blocker). */

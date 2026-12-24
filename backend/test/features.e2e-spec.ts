@@ -287,6 +287,27 @@ describe('Native features (e2e)', () => {
     await http.post(`/api/churches/${id}/events`).set(auth(ann)).send({ event_id: eventId }).expect(200);
     expect((await http.get(`/api/churches/${id}/events`).expect(200)).body).toEqual([eventId]);
 
+    // The event is hosted by the church while it's on the church's page, and by the person when it isn't
+    const hostChurch = async () => (await http.get(`/api/events/${eventId}`).expect(200)).body.host_church;
+    const grace = { id, name: `${churchName} Grace`, logo_url: null, verified: false };
+    expect(await hostChurch()).toEqual(grace);
+    await prisma.church_events.deleteMany({ where: { event_id: eventId } });
+    expect(await hostChurch()).toEqual(grace); // on the page by default, without a link
+    await prisma.churches.update({ where: { id }, data: { hidden: true } });
+    expect(await hostChurch()).toBeNull();
+    await prisma.churches.update({ where: { id }, data: { hidden: false } });
+    // Someone else's church never becomes the host, even with a stray link
+    await prisma.church_events.create({ data: { church_id: other.body.id, event_id: eventId } });
+    expect(await hostChurch()).toEqual(grace);
+    await prisma.church_events.deleteMany({ where: { event_id: eventId } });
+    // Running two churches: only a link says which one
+    const second = await prisma.churches.create({ data: { name: `${churchName} Second`, claimed_by: ann.id } });
+    expect(await hostChurch()).toBeNull();
+    await http.post(`/api/churches/${second.id}/events`).set(auth(ann)).send({ event_id: eventId }).expect(200);
+    expect(await hostChurch()).toMatchObject({ id: second.id });
+    await prisma.churches.delete({ where: { id: second.id } });
+    await http.post(`/api/churches/${id}/events`).set(auth(ann)).send({ event_id: eventId }).expect(200);
+
     // Take it off the page and back: host or church owner only; the host sees each church they run with its state
     await http.get(`/api/events/${eventId}/church-links`).set(auth(cat)).expect(403);
     expect((await http.get(`/api/events/${eventId}/church-links`).set(auth(ann)).expect(200)).body)
@@ -295,6 +316,7 @@ describe('Native features (e2e)', () => {
     await http.delete(`/api/churches/${id}/events/${eventId}`).set(auth(ann)).expect(200);
     expect((await http.get(`/api/churches/${id}/events`).expect(200)).body).toEqual([]);
     expect((await http.get(`/api/events/${eventId}/church-links`).set(auth(ann)).expect(200)).body.churches[0].shown).toBe(false);
+    expect(await hostChurch()).toBeNull();
     await http.post(`/api/churches/${id}/events`).set(auth(ann)).send({ event_id: eventId }).expect(200);
     expect((await http.get(`/api/churches/${id}/events`).expect(200)).body).toEqual([eventId]);
 

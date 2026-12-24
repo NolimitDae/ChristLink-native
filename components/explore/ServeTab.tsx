@@ -1,7 +1,8 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, RefreshControl, SectionList, StyleSheet, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import { LIVE, useLive } from '../../hooks/useLive';
 import { useTheme } from '../../contexts/ThemeContext';
 import { getOpenShifts } from '../../lib/features';
 import { formatDateLong, formatTimeRange } from '../../lib/format';
@@ -42,7 +43,18 @@ export function ServeTab({ bottomInset, onFindChurch, onScroll = onScrollTabBar 
     load();
   }, [load]);
 
+  const taps = useRef(0);
+  useLive(async () => {
+    const before = taps.current;
+    const list = await getOpenShifts();
+    // Signed up or cancelled meanwhile: this answer may predate it, the next one won't
+    if (taps.current !== before) return;
+    setShifts(list.filter(s => new Date(s.ends_at).getTime() > Date.now()));
+    setState({ kind: 'ready' });
+  }, LIVE.normal);
+
   const patch = useCallback((shiftId: string, p: Partial<ServeShift>) => {
+    taps.current += 1;
     setShifts(prev => prev.map(s => (s.shift_id === shiftId ? { ...s, ...p } : s)));
   }, []);
   const actions = useShiftActions(patch);

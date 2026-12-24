@@ -75,6 +75,8 @@ function isFull(ev: Row) {
 
 /** Routes the app calls, by method. Patterns are matched against the path after /api. */
 const routes: [string, RegExp, Handler][] = [
+  // No server to cut the photo here: the preview shows it whole
+  ['POST', /^\/upload-(?:avatar|banner|event-image|post-image)$/, (_m, body) => ({ url: body.dataUrl })],
   ['GET', /^\/events$/, () => ({ events: state.events })],
   ['GET', /^\/events\/([^/]+)$/, ([id]) => findEvent(id) ?? state.events[0]],
   ['GET', /^\/events\/([^/]+)\/attendees$/, () => ({ attendees: D.ATTENDEES, total: D.ATTENDEES.length })],

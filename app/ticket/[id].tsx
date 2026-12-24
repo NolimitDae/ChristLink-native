@@ -20,6 +20,7 @@ import {
   getWalletLink,
   requestRefund,
 } from '../../lib/api';
+import { LIVE, useLive } from '../../hooks/useLive';
 import { storage } from '../../lib/storage';
 import { logger } from '../../lib/logger';
 import { buildRsvpQr, buildTicketQr, ticketShortCode } from '../../lib/qr';
@@ -117,6 +118,19 @@ export default function TicketScreen() {
   // Door lines are slow; don't let the screen lock while the QR is up.
   useKeepAwake();
 
+  const fetchTicket = useCallback(async (): Promise<Ticket | undefined> => {
+    if (!token) return undefined;
+    if (isRsvp) {
+      const { rsvps } = await getMyRsvps(token);
+      storage.setCachedRsvps(rsvps);
+      const r = rsvps.find(x => x.id === id);
+      return r ? rsvpAsTicket(r) : undefined;
+    }
+    const { tickets } = await getMyTickets(token);
+    storage.setCachedTickets(tickets);
+    return tickets.find(x => x.id === id);
+  }, [id, token, isRsvp]);
+
   useEffect(() => {
     let cancelled = false;
     (async () => {
@@ -132,17 +146,7 @@ export default function TicketScreen() {
         return;
       }
       try {
-        let fresh: Ticket | undefined;
-        if (isRsvp) {
-          const { rsvps } = await getMyRsvps(token);
-          storage.setCachedRsvps(rsvps);
-          const r = rsvps.find(x => x.id === id);
-          fresh = r ? rsvpAsTicket(r) : undefined;
-        } else {
-          const { tickets } = await getMyTickets(token);
-          storage.setCachedTickets(tickets);
-          fresh = tickets.find(x => x.id === id);
-        }
+        const fresh = await fetchTicket();
         if (!cancelled && fresh) setTicket(fresh);
       } catch (err) {
         logger.warn('Ticket refresh failed; using saved copy', { error: String(err) });
@@ -153,7 +157,17 @@ export default function TicketScreen() {
     return () => {
       cancelled = true;
     };
-  }, [id, token, isRsvp]);
+  }, [id, token, isRsvp, fetchTicket]);
+
+  // Live: turns to "Checked in" soon after the door scans it
+  useLive(
+    async () => {
+      const fresh = await fetchTicket();
+      if (fresh) setTicket(fresh);
+    },
+    LIVE.fast,
+    !!token && !!ticket && !refundOpen && !refundBusy,
+  );
 
   const close = () => (router.canGoBack() ? router.back() : router.replace('/(tabs)/tickets'));
 

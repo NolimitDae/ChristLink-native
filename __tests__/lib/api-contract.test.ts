@@ -83,6 +83,7 @@ const cases: Case[] = [
   ['getNotifications', () => api.getNotifications(T), 'GET', '/api/notifications'],
   ['markAllNotificationsRead', () => api.markAllNotificationsRead(T), 'POST', '/api/notifications/read-all'],
   ['uploadAvatar', () => api.uploadAvatar('data:', T), 'POST', '/api/upload-avatar', { dataUrl: 'data:' }],
+  ['uploadAvatar framed', () => api.uploadAvatar('data:', T, { x: 0.1, y: 0, width: 0.5, height: 1 }), 'POST', '/api/upload-avatar', { dataUrl: 'data:', crop: { x: 0.1, y: 0, width: 0.5, height: 1 } }],
   ['uploadBanner', () => api.uploadBanner('data:', T), 'POST', '/api/upload-banner', { dataUrl: 'data:' }],
   ['uploadEventImage', () => api.uploadEventImage('data:', 'cover', T), 'POST', '/api/upload-event-image', { dataUrl: 'data:', type: 'cover' }],
   ['createTicketType', () => api.createTicketType({ event_id: 'e1', name: 'GA', price_cents: 1500 }, T), 'POST', '/api/ticket-types'],

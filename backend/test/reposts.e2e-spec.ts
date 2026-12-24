@@ -149,10 +149,10 @@ describe('Reposts: sharing an event from another platform (e2e)', () => {
     await http.post('/api/reposts/flyer').set(auth(other)).send({ dataUrl: 'nope' }).expect(400);
 
     // No key configured: picture only, nothing sent anywhere
-    const off = await http.post('/api/reposts/flyer').set(auth(other)).send({ dataUrl: png }).expect(200);
+    const off = await http.post('/api/reposts/flyer').set(auth(other)).send({ dataUrl: png, crop: { x: 0, y: 0, width: 1, height: 0.5 } }).expect(200);
     expect(off.body).toEqual({ preview: { cover_url: 'https://media.example.com/events/x/flyer.webp' }, read: false });
     expect(read).not.toHaveBeenCalled();
-    expect(put).toHaveBeenCalledWith('events', other.id, png);
+    expect(put).toHaveBeenCalledWith('events', other.id, png, { crop: { x: 0, y: 0, width: 1, height: 0.5 } });
 
     // Set up: the reader's fields come back with the picture
     jest.spyOn(reader, 'enabled', 'get').mockReturnValue(true);

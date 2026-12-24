@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Image, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useAuth } from '../../contexts/AuthContext';
 import { useTheme } from '../../contexts/ThemeContext';
@@ -16,11 +16,12 @@ import { confirmKindness } from './kindnessCheck';
 import { Avatar } from '../Avatar';
 import { AppText, Button, Card, Chip, Field, IconButton } from '../ui';
 import { COMPOSER_TYPES, POST_TYPE_ICON, POST_TYPE_LABEL, type ComposerType } from './postTypes';
-import { PickError, pickImage, type PickedImage } from '../host/pickImage';
+import { PickError } from '../host/pickImage';
+import { CroppedImage } from '../photo/CroppedImage';
+import { usePhotoPicker, type FramedPhoto } from '../photo/usePhotoPicker';
 
 const MAX = 1000;
 /** The server refuses uploads over 5 MB (storage.service parseDataUrl). */
-const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
 
 export function Composer({ onPosted }: { onPosted: (post: CommunityPost) => void }) {
   const t = useTheme();
@@ -30,10 +31,12 @@ export function Composer({ onPosted }: { onPosted: (post: CommunityPost) => void
   const { refresh: refreshSetup } = useGettingStarted();
   const [type, setType] = useState<ComposerType | null>(null);
   const [content, setContent] = useState('');
-  const [photo, setPhoto] = useState<PickedImage | null>(null);
+  const [photo, setPhoto] = useState<FramedPhoto | null>(null);
   const [song, setSong] = useState<Song | null>(null);
   const [pickingSong, setPickingSong] = useState(false);
   const [busy, setBusy] = useState(false);
+
+  const { pick, adjust, cropper } = usePhotoPicker();
 
   if (!session) {
     return (
@@ -47,9 +50,9 @@ export function Composer({ onPosted }: { onPosted: (post: CommunityPost) => void
     );
   }
 
-  const choosePhoto = async () => {
+  const choosePhoto = async (again?: FramedPhoto) => {
     try {
-      const picked = await pickImage({ source: 'library', quality: 0.7, maxBytes: MAX_PHOTO_BYTES });
+      const picked = await (again ? adjust(again, 'photo') : pick('photo'));
       if (picked) setPhoto(picked);
     } catch (err) {
       showToast(err instanceof PickError ? err.message : 'Could not open your photos.', 'error');
@@ -73,7 +76,7 @@ export function Composer({ onPosted }: { onPosted: (post: CommunityPost) => void
     }
     setBusy(true);
     try {
-      const image_url = photo ? (await uploadPostImage(photo.dataUrl, session.access_token)).url : undefined;
+      const image_url = photo ? (await uploadPostImage(photo.dataUrl, session.access_token, photo.crop)).url : undefined;
       const post = await createCommunityPost(text, session.access_token, { image_url, song });
       await setPostType(post.id, type);
       haptic.success();
@@ -129,13 +132,15 @@ export function Composer({ onPosted }: { onPosted: (post: CommunityPost) => void
       />
       {photo ? (
         <View style={[styles.thumb, { borderRadius: t.radius.md, backgroundColor: t.c.surface2 }]}>
-          <Image
-            source={{ uri: photo.uri }}
-            style={StyleSheet.absoluteFill}
-            resizeMode="cover"
-            accessible
-            accessibilityLabel="Photo to post"
-            accessibilityIgnoresInvertColors
+          <CroppedImage uri={photo.uri} photo={photo.photo} crop={photo.crop} height={150} label="Photo to post" />
+          <IconButton
+            icon="crop-outline"
+            label="Adjust photo"
+            tone="glass"
+            size={32}
+            onPress={() => choosePhoto(photo)}
+            disabled={busy}
+            style={{ position: 'absolute', bottom: 6, right: 6 }}
           />
           <IconButton
             icon="close"
@@ -149,7 +154,7 @@ export function Composer({ onPosted }: { onPosted: (post: CommunityPost) => void
       ) : null}
       {song ? <SongCard song={song} playKey="composer" onRemove={() => setSong(null)} /> : null}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.xs }}>
-        <IconButton icon="image-outline" label={photo ? 'Change photo' : 'Add a photo'} tone="plain" color={t.c.textMuted} onPress={choosePhoto} disabled={busy} />
+        <IconButton icon="image-outline" label={photo ? 'Change photo' : 'Add a photo'} tone="plain" color={t.c.textMuted} onPress={() => choosePhoto()} disabled={busy} />
         <IconButton
           icon="musical-notes-outline"
           label={song ? 'Change song' : 'Add a song'}
@@ -168,11 +173,12 @@ export function Composer({ onPosted }: { onPosted: (post: CommunityPost) => void
         )}
         <Button title="Post" size="sm" onPress={submit} loading={busy} disabled={!type || (!content.trim() && !photo && !song)} />
       </View>
+      {cropper}
       <SongPicker visible={pickingSong} onClose={() => setPickingSong(false)} onDone={setSong} initial={song} />
     </Card>
   );
 }
 
 const styles = StyleSheet.create({
-  thumb: { width: 120, height: 120, overflow: 'hidden' },
+  thumb: { alignSelf: 'flex-start', minWidth: 84, maxWidth: '100%', overflow: 'hidden' },
 });

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, FlatList, RefreshControl, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useAuth } from '../../contexts/AuthContext';
@@ -16,6 +16,19 @@ import { PostCard } from './PostCard';
 import { onScrollTabBar } from '../../lib/tabBarMotion';
 import { LoadError } from '../../components/LoadError';
 import { loadFailure, type LoadFailure } from '../../lib/loadFailure';
+import { mergeFirstPage, splitArrivals } from '../../lib/liveList';
+import { LIVE, useLive } from '../../hooks/useLive';
+import { NewItemsPill } from './NewItemsPill';
+import { peekMember, putMember } from '../../lib/memberCache';
+
+const CACHE_KEY = 'feed';
+/** Scrolled less than this counts as being at the top of the feed. */
+const AT_TOP = 40;
+
+interface SeenFeed {
+  posts: CommunityPost[];
+  hasMore: boolean;
+}
 
 export function FeedView({ bottomPad, onScroll = onScrollTabBar }: { bottomPad: number; onScroll?: (e: NativeSyntheticEvent<NativeScrollEvent>) => void }) {
   const t = useTheme();
@@ -26,18 +39,31 @@ export function FeedView({ bottomPad, onScroll = onScrollTabBar }: { bottomPad: 
   const report = useReport();
   const { open: openReport } = report;
   const { open: openShare, sheet: shareSheet } = useShareCard();
-  const [posts, setPosts] = useState<CommunityPost[] | null>(null);
+  // Starts from the feed already seen this session, so coming back from the Prayer Wall doesn't flash skeletons
+  const [seenFeed] = useState(() => peekMember<SeenFeed>(session?.user.id, CACHE_KEY));
+  const [posts, setPosts] = useState<CommunityPost[] | null>(seenFeed?.posts ?? null);
   const [failed, setFailed] = useState<LoadFailure | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [menuPost, setMenuPost] = useState<CommunityPost | null>(null);
-  const [hasMore, setHasMore] = useState(false);
+  const [hasMore, setHasMore] = useState(seenFeed?.hasMore ?? false);
   const [loadingMore, setLoadingMore] = useState(false);
   const token = session?.access_token;
+  const list = useRef<FlatList<CommunityPost>>(null);
+  const scrollY = useRef(0);
+  const edits = useRef(0);
+  // Posts that came in while someone was reading further down
+  const [arrived, setArrived] = useState<CommunityPost[]>([]);
   const myId = session?.user.id;
+
+  useEffect(() => {
+    if (posts) putMember(myId, CACHE_KEY, { posts, hasMore } satisfies SeenFeed);
+  }, [myId, posts, hasMore]);
 
   const load = useCallback(async () => {
     try {
       const res = await getCommunityPosts(token);
+      edits.current += 1;
+      setArrived([]);
       setPosts(res.posts);
       setHasMore(res.posts.length >= FEED_PAGE);
       setFailed(null);
@@ -58,6 +84,7 @@ export function FeedView({ bottomPad, onScroll = onScrollTabBar }: { bottomPad: 
       const res = await getCommunityPosts(token, undefined, posts.length);
       const seen = new Set(posts.map(p => p.id));
       const fresh = res.posts.filter(p => !seen.has(p.id));
+      edits.current += 1;
       setPosts(prev => [...(prev ?? []), ...fresh]);
       setHasMore(fresh.length > 0 && res.posts.length >= FEED_PAGE);
     } catch {
@@ -67,6 +94,33 @@ export function FeedView({ bottomPad, onScroll = onScrollTabBar }: { bottomPad: 
     }
   }, [hasMore, loadingMore, posts, token]);
 
+  // Live: counts and deletions change in place; new posts slip in at the top, or wait behind a button when scrolled down
+  const liveRefresh = async () => {
+    if (!posts || loadingMore) return;
+    const before = edits.current;
+    const res = await getCommunityPosts(token);
+    // Something was tapped or posted meanwhile: this answer may predate it, the next one won't
+    if (edits.current !== before) return;
+    const merged = mergeFirstPage(posts, res.posts, FEED_PAGE);
+    const split = splitArrivals(posts, merged);
+    const hold = scrollY.current > AT_TOP && split.arrived.length > 0;
+    setArrived(hold ? split.arrived : []);
+    setPosts(hold ? split.known : merged);
+    if (res.posts.length < FEED_PAGE) setHasMore(false);
+    setFailed(null);
+  };
+  useLive(liveRefresh, LIVE.fast);
+
+  const showArrived = () => {
+    list.current?.scrollToOffset({ offset: 0, animated: !t.reduceMotion });
+    setPosts(prev => {
+      const seen = new Set((prev ?? []).map(p => p.id));
+      return [...arrived.filter(p => !seen.has(p.id)), ...(prev ?? [])];
+    });
+    setArrived([]);
+  };
+  const waiting = arrived.filter(p => !blockedIds.has(p.user_id) && !hiddenPostIds.has(p.id)).length;
+
   const refresh = async () => {
     setRefreshing(true);
     await load();
@@ -74,6 +128,7 @@ export function FeedView({ bottomPad, onScroll = onScrollTabBar }: { bottomPad: 
   };
 
   const patch = useCallback((id: string, fn: (p: CommunityPost) => CommunityPost) => {
+    edits.current += 1;
     setPosts(prev => (prev ? prev.map(p => (p.id === id ? fn(p) : p)) : prev));
   }, []);
 
@@ -123,6 +178,7 @@ export function FeedView({ bottomPad, onScroll = onScrollTabBar }: { bottomPad: 
         onPress: async () => {
           try {
             await deleteCommunityPost(post.id, token);
+            edits.current += 1;
             setPosts(prev => prev?.filter(p => p.id !== post.id) ?? prev);
             showToast('Post deleted', 'success');
           } catch (err) {
@@ -159,7 +215,10 @@ export function FeedView({ bottomPad, onScroll = onScrollTabBar }: { bottomPad: 
 
   const header = (
     <View style={{ paddingTop: t.space.xs, paddingBottom: t.space.md }}>
-      <Composer onPosted={post => setPosts(prev => [post, ...(prev ?? [])])} />
+      <Composer onPosted={post => {
+          edits.current += 1;
+          setPosts(prev => [post, ...(prev ?? [])]);
+        }} />
     </View>
   );
 
@@ -190,9 +249,14 @@ export function FeedView({ bottomPad, onScroll = onScrollTabBar }: { bottomPad: 
 
   return (
     <>
+      <NewItemsPill count={waiting} noun="post" onPress={showArrived} />
       <FlatList
+        ref={list}
         data={visible}
-        onScroll={onScroll}
+        onScroll={e => {
+          scrollY.current = e.nativeEvent.contentOffset.y;
+          onScroll(e);
+        }}
         scrollEventThrottle={32}
         keyExtractor={p => p.id}
         renderItem={({ item }) => (

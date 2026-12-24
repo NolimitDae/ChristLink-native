@@ -5,13 +5,14 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { makeStyles, useTheme } from '../../contexts/ThemeContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { useToast } from '../../contexts/ToastContext';
-import { ApiError, createRepost, getEvent, previewRepostLink, removeRepost, updateRepost, uploadRepostFlyer } from '../../lib/api';
+import { ApiError, createRepost, getEvent, previewRepostLink, removeRepost, updateRepost, uploadRepostFlyer, uploadEventImage } from '../../lib/api';
 import { EVENT_TYPES } from '../../lib/constants';
 import { haptic } from '../../lib/haptics';
 import { applyPreview, draftFromRepost, emptyRepostDraft, repostPayload, tidyLink, validateRepost, type RepostDraft, type RepostErrors } from '../../lib/repost';
 import { AppText, Button, Card, Chip, EmptyState, Field, Screen, Segmented, Skeleton, SkeletonGroup } from '../../components/ui';
 import { DateTimeField } from '../../components/host/DateTimeField';
-import { PickError, pickImage } from '../../components/host/pickImage';
+import { PickError } from '../../components/host/pickImage';
+import { usePhotoPicker, type FramedPhoto } from '../../components/photo/usePhotoPicker';
 import { errorMessage } from '../../components/host/errors';
 import { confirmAction } from '../../components/admin/confirm';
 import { useAppConfig } from '../../lib/appConfig';
@@ -98,6 +99,26 @@ export default function RepostScreen() {
 
   const appConfig = useAppConfig();
   const aiConsent = useRef(false);
+  const { pick, adjust, cropper } = usePhotoPicker();
+  /** The flyer chosen on this visit, uncropped, so it can be reframed without reading it again. */
+  const [flyer, setFlyer] = useState<{ photo: FramedPhoto; url: string } | null>(null);
+  const reframe = flyer && flyer.url === draft.cover_url ? flyer.photo : null;
+  const adjustPhoto = async () => {
+    if (!token || !reframe) return;
+    setBusy('photo');
+    try {
+      const img = await adjust(reframe, 'cover');
+      if (!img) return;
+      const { url } = await uploadEventImage(img.dataUrl, 'cover', token, img.crop);
+      setFlyer({ photo: img, url });
+      setDraft(prev => ({ ...prev, cover_url: url }));
+    } catch (e) {
+      showToast(errorMessage(e, 'Could not adjust that photo'), 'error');
+    } finally {
+      setBusy(null);
+    }
+  };
+
   const addPhoto = async () => {
     if (!token) return;
     // App Store Guideline 5.1.2(i): ask before a photo goes to a third-party AI service to be read
@@ -112,10 +133,11 @@ export default function RepostScreen() {
     }
     setBusy('photo');
     try {
-      const img = await pickImage({ quality: 0.8 });
+      const img = await pick('cover');
       if (!img) return;
       // The server keeps the picture and, when flyer reading is set up, reads the details off it
-      const { preview, read } = await uploadRepostFlyer(img.dataUrl, token);
+      const { preview, read } = await uploadRepostFlyer(img.dataUrl, token, img.crop);
+      setFlyer({ photo: img, url: preview.cover_url });
       setDraft(prev => applyPreview(prev, preview));
       if (read) {
         haptic.success();
@@ -267,8 +289,10 @@ export default function RepostScreen() {
                 loading={busy === 'photo'}
                 disabled={busy !== null}
               />
+              {reframe ? <Button title="Adjust framing" icon="crop-outline" variant="secondary" onPress={adjustPhoto} disabled={busy !== null} /> : null}
               {draft.cover_url ? <Button title="Remove" variant="ghost" onPress={() => set({ cover_url: '' })} disabled={busy !== null} /> : null}
             </View>
+            {cropper}
             {photoNote ? (
               <AppText variant="caption" tone="success" accessibilityLiveRegion="polite">
                 {photoNote}

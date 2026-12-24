@@ -72,14 +72,14 @@ export class ProfilesController {
 
   @Post('upload-avatar')
   @HttpCode(200)
-  avatar(@CurrentUser('id') userId: string, @Body() b: { dataUrl?: unknown }) {
-    return this.profiles.upload('avatars', userId, b?.dataUrl);
+  avatar(@CurrentUser('id') userId: string, @Body() b: { dataUrl?: unknown; crop?: unknown }) {
+    return this.profiles.upload('avatars', userId, b?.dataUrl, b?.crop);
   }
 
   @Post('upload-banner')
   @HttpCode(200)
-  banner(@CurrentUser('id') userId: string, @Body() b: { dataUrl?: unknown }) {
-    return this.profiles.upload('banners', userId, b?.dataUrl);
+  banner(@CurrentUser('id') userId: string, @Body() b: { dataUrl?: unknown; crop?: unknown }) {
+    return this.profiles.upload('banners', userId, b?.dataUrl, b?.crop);
   }
 
   @Post('identity/submit')

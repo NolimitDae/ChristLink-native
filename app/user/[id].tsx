@@ -1,6 +1,7 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { RefreshControl, ScrollView, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import { LIVE, useLive } from '../../hooks/useLive';
 import { useAuth } from '../../contexts/AuthContext';
 import { useAppData } from '../../contexts/AppDataContext';
 import { useTheme } from '../../contexts/ThemeContext';
@@ -86,6 +87,26 @@ export default function PublicProfileScreen() {
     load();
   }, [load]);
 
+  const taps = useRef(0);
+  useLive(
+    async () => {
+      if (!id || isMe) return;
+      const before = taps.current;
+      const [p, pr, ev] = await Promise.allSettled([getPublicProfile(id, token), getUserPrayers(id), getEvents({ host_id: id })]);
+      // Followed or prayed meanwhile: this answer may predate it, the next one won't
+      if (taps.current !== before) return;
+      if (p.status === 'fulfilled' && p.value?.id) {
+        setProfile(p.value);
+        setFollowing(!!p.value.is_following);
+        setFollowers(p.value.followers_count ?? 0);
+      }
+      if (pr.status === 'fulfilled') setPrayers(pr.value);
+      if (ev.status === 'fulfilled') setEvents(ev.value.events.filter(e => e.host_id === id));
+    },
+    LIVE.normal,
+    !!profile && !busy,
+  );
+
   const refresh = async () => {
     setRefreshing(true);
     await load();
@@ -98,6 +119,7 @@ export default function PublicProfileScreen() {
       return;
     }
     const next = !following;
+    taps.current += 1;
     haptic.light();
     setFollowing(next);
     setFollowers(n => Math.max(0, n + (next ? 1 : -1)));
@@ -123,6 +145,7 @@ export default function PublicProfileScreen() {
         router.push('/auth');
         return;
       }
+      taps.current += 1;
       setPrayers(list => list.map(p => (p.id === prayer.id ? { ...p, has_prayed: true, prayed_count: p.prayed_count + 1 } : p)));
       try {
         const count = await prayFor(prayer.id);
@@ -263,7 +286,7 @@ export default function PublicProfileScreen() {
             <SectionHeader title="Prayers" />
             <View style={{ paddingHorizontal: t.space.md }}>
               {prayers.slice(0, 5).map(p => (
-                <PrayerCard key={p.id} prayer={p} onPray={pray} onMarkAnswered={() => undefined} onMenu={reportPrayer} />
+                <PrayerCard key={p.id} prayer={p} onPray={pray} onMarkAnswered={() => undefined} onMenu={reportPrayer} linkAuthor={false} />
               ))}
             </View>
           </View>

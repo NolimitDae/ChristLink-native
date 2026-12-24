@@ -9,12 +9,71 @@ import appConfig from '../../config/app.config';
 const MAX_EDGE: Record<string, number> = { avatars: 600 };
 const DEFAULT_MAX_EDGE = 1600;
 
+/** The part of the upright photo to keep, as fractions; below 0 or past 1 = a frame larger than the photo (app: lib/crop.ts). */
+export interface CropRect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/** Trust boundary: undefined when no crop was sent; 400 when it isn't a sensible area of the photo. */
+export function parseCrop(crop: unknown): CropRect | undefined {
+  if (crop === undefined || crop === null) return undefined;
+  const { x, y, width, height } = (typeof crop === 'object' ? crop : {}) as Record<string, unknown>;
+  const all = [x, y, width, height];
+  if (!all.every((n): n is number => typeof n === 'number' && Number.isFinite(n))) throw new BadRequestException('Invalid crop.');
+  const [cx, cy, w, h] = all as number[];
+  const overlaps = cx < 1 && cy < 1 && cx + w > 0 && cy + h > 0;
+  if (w < 0.005 || h < 0.005 || w > 20 || h > 20 || !overlaps) throw new BadRequestException('Invalid crop.');
+  return { x: cx, y: cy, width: w, height: h };
+}
+
+/** Cuts out the framed part. Where the frame goes past the photo, the gap is filled with a dark, blurred copy of it. */
+async function cropImage(input: Buffer, maxEdge: number, c: CropRect): Promise<Buffer> {
+  const { autoOrient: full } = await sharp(input, { failOn: 'none' }).metadata();
+  const [W, H] = [full.width, full.height];
+  const clamp = (v: number, max: number) => Math.min(max, Math.max(0, v));
+  const left = Math.min(W - 1, Math.round(clamp(c.x, 1) * W));
+  const top = Math.min(H - 1, Math.round(clamp(c.y, 1) * H));
+  const width = Math.max(1, Math.round(clamp(c.x + c.width, 1) * W) - left);
+  const height = Math.max(1, Math.round(clamp(c.y + c.height, 1) * H) - top);
+  const part = sharp(input, { failOn: 'none' }).rotate().extract({ left, top, width, height });
+
+  const inside = c.x >= -0.002 && c.y >= -0.002 && c.x + c.width <= 1.002 && c.y + c.height <= 1.002;
+  if (inside) {
+    return part.resize({ width: maxEdge, height: maxEdge, fit: 'inside', withoutEnlargement: true }).webp({ quality: 80 }).toBuffer();
+  }
+
+  const scale = Math.min(1, maxEdge / Math.max(c.width * W, c.height * H));
+  const outW = Math.max(1, Math.round(c.width * W * scale));
+  const outH = Math.max(1, Math.round(c.height * H * scale));
+  const partW = Math.min(outW, Math.max(1, Math.round(width * scale)));
+  const partH = Math.min(outH, Math.max(1, Math.round(height * scale)));
+  const [front, back] = await Promise.all([
+    part.resize(partW, partH, { fit: 'fill' }).png().toBuffer(),
+    sharp(input, { failOn: 'none' })
+      .rotate()
+      .resize(outW, outH, { fit: 'cover' })
+      .flatten({ background: '#1A1612' })
+      .blur(Math.max(4, Math.max(outW, outH) / 40))
+      .modulate({ brightness: 0.5 })
+      .toBuffer(),
+  ]);
+  const at = (offset: number, size: number, out: number, piece: number) => Math.min(out - piece, Math.max(0, Math.round(-Math.min(0, offset) * size * scale)));
+  return sharp(back)
+    .composite([{ input: front, left: at(c.x, W, outW, partW), top: at(c.y, H, outH, partH) }])
+    .webp({ quality: 80 })
+    .toBuffer();
+}
+
 /**
  * Re-encodes a public image as WebP at most `maxEdge` px on its longest side (EXIF rotation applied, metadata
  * stripped). Returns null when it can't (e.g. HEIC without a decoder), so the original is stored instead.
  */
-export async function optimizeImage(input: Buffer, maxEdge: number): Promise<Buffer | null> {
+export async function optimizeImage(input: Buffer, maxEdge: number, crop?: CropRect): Promise<Buffer | null> {
   try {
+    if (crop) return await cropImage(input, maxEdge, crop);
     return await sharp(input, { failOn: 'none' })
       .rotate()
       .resize({ width: maxEdge, height: maxEdge, fit: 'inside', withoutEnlargement: true })
@@ -36,7 +95,12 @@ export interface PutDataUrlOptions {
   maxBytes?: number;
   /** Allowed mime types; defaults to jpeg, png, webp, heic. */
   allowed?: string[];
+  /** The framed area, straight from the request body (checked by parseCrop). */
+  crop?: unknown;
 }
+
+/** Photos arrive uncropped at full resolution; what's stored is at most MAX_EDGE. */
+export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
 
 /** Cloudflare R2 through the S3 API. Public files are served from R2_PUBLIC_URL. */
 @Injectable()
@@ -64,9 +128,12 @@ export class StorageService {
       this.log.error('R2_PUBLIC_URL is not set; refusing a public upload');
       throw new ServiceUnavailableException('Photo uploads are unavailable right now. Please try again later.');
     }
-    const parsed = parseDataUrl(dataUrl, opts);
+    const crop = parseCrop(opts.crop);
+    const parsed = parseDataUrl(dataUrl, { maxBytes: MAX_UPLOAD_BYTES, ...opts });
     // Smaller, faster images: WebP, resized for how they're shown. Falls back to the original on any failure.
-    const webp = await optimizeImage(parsed.buffer, MAX_EDGE[prefix] ?? DEFAULT_MAX_EDGE);
+    const webp = await optimizeImage(parsed.buffer, MAX_EDGE[prefix] ?? DEFAULT_MAX_EDGE, crop);
+    // Storing it unframed would show parts the person cut out
+    if (!webp && crop) throw new BadRequestException('Could not read that photo. Please try another.');
     if (!webp) this.log.warn(`Stored ${parsed.type} as uploaded (could not convert to WebP)`);
     const { buffer, type } = webp ? { buffer: webp, type: 'image/webp' } : parsed;
     const key = `${prefix}/${ownerId}/${randomUUID()}.${IMAGE_TYPES[type] ?? type.split('/')[1]}`;

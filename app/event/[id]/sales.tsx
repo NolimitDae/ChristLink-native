@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Alert, RefreshControl, ScrollView, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { LIVE, useLive } from '../../../hooks/useLive';
 import { makeStyles, useTheme } from '../../../contexts/ThemeContext';
 import { useAuth } from '../../../contexts/AuthContext';
 import { useToast } from '../../../contexts/ToastContext';
@@ -67,6 +68,21 @@ export default function EventSalesScreen() {
   useEffect(() => {
     load();
   }, [load]);
+
+  // Live: sales, RSVPs, check-ins and refund requests as they happen (paused while the host is acting on one)
+  useLive(
+    async () => {
+      if (!token || !id) return;
+      const [salesRes, reqRes] = await Promise.allSettled([getEventSales(id, token), getRefundRequests(id, token)]);
+      if (salesRes.status === 'fulfilled') {
+        setData(salesRes.value);
+        setError(null);
+      }
+      if (reqRes.status === 'fulfilled') setRequests(reqRes.value);
+    },
+    LIVE.fast,
+    !!token && !busyId,
+  );
 
   const exportSheet = async (kind: 'sales' | 'rsvps') => {
     if (!data) return;

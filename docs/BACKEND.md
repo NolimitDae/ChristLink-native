@@ -49,12 +49,12 @@ Environments: `production` (untouched until the switch) and `staging` (what the 
   user id or email. It never creates accounts, and it logs the old Supabase session out afterwards.
 
 ## Files (Cloudflare R2; replaces Supabase Storage)
-Upload routes keep server.js's shape (`{ dataUrl }` → `{ url }`, max 5 MB): `/api/upload-avatar`, `/api/upload-banner`,
+Upload routes keep server.js's shape (`{ dataUrl, crop? }` → `{ url }`, max 10 MB; `crop` = `{ x, y, width, height }` as fractions of the upright photo, cut out by the server): `/api/upload-avatar`, `/api/upload-banner`,
 `/api/upload-event-image`, `/api/upload-forum-image`, `/api/upload-post-image`. Public files go to `R2_BUCKET` under
 `avatars/`, `banners/`, `events/`, `forum/`, `posts/` and are served from `R2_PUBLIC_URL`. A Community post's
 `image_url` must be the author's own `posts/<userId>/` upload (`isOwnUpload`). ID documents go under `private/id-docs/` and are only
 readable through a 5-minute signed URL from `GET /api/admin/verifications/:userId/id-doc`.
-shortcut: uploads pass through the API as data URLs (5 MB cap) to keep the web-compatible shape; move to presigned
+shortcut: uploads pass through the API as data URLs (10 MB cap) to keep the web-compatible shape; move to presigned
 direct uploads if video or larger files are added.
 
 ## Push and jobs (replaces the push-dispatch Edge Function and pg_cron)

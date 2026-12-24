@@ -1,6 +1,7 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '../../../prisma/generated/client';
 import { PrismaService } from '../../prisma/prisma.service';
+import { CacheService } from '../../cache/cache.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { isAdmin, OK } from '../reports/is-admin';
 import type { ChurchDto } from './churches.controller';
@@ -27,6 +28,7 @@ export class ChurchesService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly notifications: NotificationsService,
+    private readonly cache: CacheService,
   ) {}
 
   /** churches_select policy: hidden churches only for their owner and admins. */
@@ -272,6 +274,7 @@ export class ChurchesService {
       this.prisma.church_events.createMany({ data: ids.map((event_id) => ({ church_id: churchId, event_id })), skipDuplicates: true }),
       this.prisma.events.updateMany({ where: { id: { in: ids } }, data: { hidden_from_church: false } }),
     ]);
+    await this.cache.bump('events'); // lists carry the hosting church
     return OK;
   }
 
@@ -288,6 +291,7 @@ export class ChurchesService {
         ? [this.prisma.events.updateMany({ where: { id: { in: ids } }, data: { hidden_from_church: true } })]
         : []),
     ]);
+    await this.cache.bump('events');
     return OK;
   }
 

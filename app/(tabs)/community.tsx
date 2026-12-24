@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useLocalSearchParams } from 'expo-router';
+import { useAuth } from '../../contexts/AuthContext';
 import { CollapsingHeader, Segmented } from '../../components/ui';
 import { FeedView } from '../../components/community/FeedView';
 import { PrayerWall } from '../../components/community/PrayerWall';
@@ -21,10 +22,12 @@ export default function CommunityScreen() {
   }, [params.view]);
 
   const bottomPad = useTabBarClearance(24);
+  // Start fresh when a different person signs in, so nobody sees the last member's lists
+  const who = useAuth().session?.user.id ?? 'guest';
 
   return (
     <CollapsingHeader title="Community" resetKey={view} controls={<Segmented options={OPTIONS} value={view} onChange={setView} />}>
-      {onScroll => (view === 'feed' ? <FeedView bottomPad={bottomPad} onScroll={onScroll} /> : <PrayerWall bottomPad={bottomPad} onScroll={onScroll} />)}
+      {onScroll => (view === 'feed' ? <FeedView key={who} bottomPad={bottomPad} onScroll={onScroll} /> : <PrayerWall key={who} bottomPad={bottomPad} onScroll={onScroll} />)}
     </CollapsingHeader>
   );
 }

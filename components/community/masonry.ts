@@ -3,14 +3,16 @@ import type { Prayer } from '../../lib/types';
 const CHARS_PER_LINE = 24;
 const LINE_HEIGHT = 22;
 const BASE_HEIGHT = 128;
-const MAX_BODY_LINES = 12;
+/** Lines a prayer and its testimony show before "Read more" */
+export const PRAYER_LINES = 12;
+export const TESTIMONY_LINES = 4;
 
 /** Rough card height, used only to balance the two masonry columns. */
 export function estimatePrayerHeight(p: Pick<Prayer, 'body' | 'answered_at' | 'testimony' | 'is_mine'>): number {
-  const lines = Math.min(MAX_BODY_LINES, Math.ceil(p.body.length / CHARS_PER_LINE));
+  const lines = Math.min(PRAYER_LINES, Math.ceil(p.body.length / CHARS_PER_LINE));
   let h = BASE_HEIGHT + lines * LINE_HEIGHT;
   if (p.answered_at) h += 34;
-  if (p.testimony) h += 40 + Math.min(4, Math.ceil(p.testimony.length / CHARS_PER_LINE)) * 20;
+  if (p.testimony) h += 40 + Math.min(TESTIMONY_LINES, Math.ceil(p.testimony.length / CHARS_PER_LINE)) * 20;
   if (p.is_mine && !p.answered_at) h += 40;
   return h;
 }

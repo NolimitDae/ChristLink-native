@@ -25,8 +25,8 @@ export class CommunityController {
 
   @Post('upload-post-image')
   @HttpCode(200)
-  uploadImage(@CurrentUser('id') userId: string, @Body() b: { dataUrl?: unknown }) {
-    return this.community.uploadImage(userId, b?.dataUrl);
+  uploadImage(@CurrentUser('id') userId: string, @Body() b: { dataUrl?: unknown; crop?: unknown }) {
+    return this.community.uploadImage(userId, b?.dataUrl, b?.crop);
   }
 
   @Patch('community-posts/:id/type')

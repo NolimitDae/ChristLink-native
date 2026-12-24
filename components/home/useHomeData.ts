@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { LIVE, useLive } from '../../hooks/useLive';
 import { useAuth } from '../../contexts/AuthContext';
 import { useAppData } from '../../contexts/AppDataContext';
 import { getEvents, getMyRsvps, getMyTickets } from '../../lib/api';
@@ -41,18 +42,19 @@ export function useHomeData() {
       return;
     }
     const [rsvps, tickets] = await Promise.allSettled([getMyRsvps(token), getMyTickets(token)]);
-    const out = new Map<string, Plan>();
-    if (rsvps.status === 'fulfilled') {
-      for (const r of rsvps.value.rsvps) {
-        if (r.status !== 'confirmed' || !r.event_start_date) continue;
-        out.set(r.event_id, { eventId: r.event_id, name: r.event_name ?? 'Event', start: r.event_start_date, kind: 'rsvp' });
-      }
+    // Signal dropped: keep the plans that are showing
+    if (rsvps.status === 'rejected' || tickets.status === 'rejected') {
+      setPlansLoaded(true);
+      return;
     }
-    if (tickets.status === 'fulfilled') {
-      for (const tk of tickets.value.tickets) {
-        if (tk.status !== 'confirmed' || !tk.event_start_date) continue;
-        out.set(tk.event_id, { eventId: tk.event_id, name: tk.event_name ?? 'Event', start: tk.event_start_date, kind: 'ticket' });
-      }
+    const out = new Map<string, Plan>();
+    for (const r of rsvps.value.rsvps) {
+      if (r.status !== 'confirmed' || !r.event_start_date) continue;
+      out.set(r.event_id, { eventId: r.event_id, name: r.event_name ?? 'Event', start: r.event_start_date, kind: 'rsvp' });
+    }
+    for (const tk of tickets.value.tickets) {
+      if (tk.status !== 'confirmed' || !tk.event_start_date) continue;
+      out.set(tk.event_id, { eventId: tk.event_id, name: tk.event_name ?? 'Event', start: tk.event_start_date, kind: 'ticket' });
     }
     setPlans([...out.values()]);
     setPlansLoaded(true);
@@ -66,7 +68,7 @@ export function useHomeData() {
     try {
       setChurchEventIds(await getChurchEventIds(homeChurchId));
     } catch {
-      setChurchEventIds([]);
+      // Keep what's shown; the next refresh tries again
     }
   }, [homeChurchId]);
 
@@ -84,6 +86,15 @@ export function useHomeData() {
   useEffect(() => {
     loadChurchEvents();
   }, [loadChurchEvents]);
+
+  useLive(async () => {
+    // Quiet: a failed refresh keeps the list that's showing
+    const [res] = await Promise.all([getEvents({ limit: 60 }).catch(() => null), loadPlans(), loadChurchEvents()]);
+    if (!res) return;
+    setEvents(res.events);
+    setError(null);
+    writeCache(EVENTS_DEFAULT_KEY, res.events);
+  }, LIVE.normal);
 
   const refresh = useCallback(async () => {
     setRefreshing(true);

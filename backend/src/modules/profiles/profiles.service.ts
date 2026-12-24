@@ -205,8 +205,8 @@ export class ProfilesService {
     return { users: rows.map((r) => r.profiles_user_follows_following_idToprofiles) };
   }
 
-  async upload(prefix: 'avatars' | 'banners', userId: string, dataUrl: unknown) {
-    return { url: await this.storage.putDataUrl(prefix, userId, dataUrl) };
+  async upload(prefix: 'avatars' | 'banners', userId: string, dataUrl: unknown, crop?: unknown) {
+    return { url: await this.storage.putDataUrl(prefix, userId, dataUrl, { crop }) };
   }
 
   async submitIdentity(userId: string, legalName: unknown, doc: unknown) {

@@ -1,3 +1,4 @@
+import type { CropRect } from './crop';
 import { API_BASE, API_TIMEOUT_MS, API_MAX_RETRIES } from './constants';
 import { logger } from './logger';
 import { getAccessToken, refreshSession } from './session';
@@ -84,6 +85,10 @@ export function apiFetch<T>(path: string, options: FetchOptions = {}, accessToke
   return request;
 }
 
+/** Photo uploads carry the full picture, so they get longer on a weak signal. */
+const UPLOAD_TIMEOUT_MS = 90_000;
+const timeoutFor = (path: string) => (/^\/api\/(upload-|reposts\/flyer|identity\/submit)/.test(path) ? UPLOAD_TIMEOUT_MS : API_TIMEOUT_MS);
+
 async function apiFetchOnce<T>(
   path: string,
   options: FetchOptions = {},
@@ -106,7 +111,7 @@ async function apiFetchOnce<T>(
   let reauthed = false;
   for (;;) {
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), API_TIMEOUT_MS);
+    const timeoutId = setTimeout(() => controller.abort(), timeoutFor(path));
     const combined = signal ? createCombinedSignal(signal, controller.signal) : controller.signal;
 
     try {
@@ -602,9 +607,9 @@ export async function createCommunityPost(
   return normalizePost(res.post ?? res);
 }
 
-/** Stores one Community post photo (a base64 data URL, max 5 MB); returns its public URL for createCommunityPost. */
-export function uploadPostImage(dataUrl: string, accessToken: string): Promise<{ url: string }> {
-  return apiFetch('/api/upload-post-image', json({ dataUrl }), accessToken);
+/** Stores one Community post photo (a base64 data URL, max 10 MB); returns its public URL for createCommunityPost. */
+export function uploadPostImage(dataUrl: string, accessToken: string, crop?: CropRect): Promise<{ url: string }> {
+  return apiFetch('/api/upload-post-image', json({ dataUrl, crop }), accessToken);
 }
 
 export function deleteCommunityPost(postId: string, accessToken: string): Promise<unknown> {
@@ -704,17 +709,18 @@ export async function searchSongs(query: string, accessToken: string, signal?: A
   return res.results ?? [];
 }
 
+// `crop` is the part of the photo to keep (lib/crop.ts); the server cuts it out.
 // ── Uploads ──────────────────────────────────────────────────
-export function uploadAvatar(dataUrl: string, accessToken: string): Promise<{ url: string }> {
-  return apiFetch('/api/upload-avatar', json({ dataUrl }), accessToken);
+export function uploadAvatar(dataUrl: string, accessToken: string, crop?: CropRect): Promise<{ url: string }> {
+  return apiFetch('/api/upload-avatar', json({ dataUrl, crop }), accessToken);
 }
 
-export function uploadBanner(dataUrl: string, accessToken: string): Promise<{ url: string }> {
-  return apiFetch('/api/upload-banner', json({ dataUrl }), accessToken);
+export function uploadBanner(dataUrl: string, accessToken: string, crop?: CropRect): Promise<{ url: string }> {
+  return apiFetch('/api/upload-banner', json({ dataUrl, crop }), accessToken);
 }
 
-export function uploadEventImage(dataUrl: string, type: 'cover' | 'gallery', accessToken: string): Promise<{ url: string }> {
-  return apiFetch('/api/upload-event-image', json({ dataUrl, type }), accessToken);
+export function uploadEventImage(dataUrl: string, type: 'cover' | 'gallery', accessToken: string, crop?: CropRect): Promise<{ url: string }> {
+  return apiFetch('/api/upload-event-image', json({ dataUrl, type, crop }), accessToken);
 }
 
 // ── Reposts: sharing an event that's listed on another platform ──
@@ -754,8 +760,8 @@ export async function updateRepost(id: string, payload: Partial<RepostInput>, ac
  * A flyer photo for the share form: stored as the event's picture and, when flyer reading is set up on the server,
  * read for its details (`read` is false when nothing could be filled in).
  */
-export function uploadRepostFlyer(dataUrl: string, accessToken: string): Promise<{ preview: Partial<RepostPreview> & { cover_url: string }; read: boolean }> {
-  return apiFetch('/api/reposts/flyer', json({ dataUrl }), accessToken);
+export function uploadRepostFlyer(dataUrl: string, accessToken: string, crop?: CropRect): Promise<{ preview: Partial<RepostPreview> & { cover_url: string }; read: boolean }> {
+  return apiFetch('/api/reposts/flyer', json({ dataUrl, crop }), accessToken);
 }
 
 /** Takes a repost down (the member who shared it). Nothing was sold, so it is simply removed. */

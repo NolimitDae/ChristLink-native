@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, View, type ListRenderItemInfo } from 'react-native';
 import { useRouter } from 'expo-router';
+import { LIVE, useLive } from '../../hooks/useLive';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { getPrayerWall } from '../../lib/features';
@@ -79,6 +80,8 @@ export function PrayerRow({ refreshKey }: { refreshKey: number }) {
       cancelled = true;
     };
   }, [refreshKey, userId]);
+
+  useLive(async () => setPrayers((await getPrayerWall('all')).slice(0, 8)), LIVE.normal, !!userId);
 
   const open = () => router.push(PRAYER_ROUTE);
 

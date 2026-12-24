@@ -592,8 +592,8 @@ export class EventsService {
   }
 
   // ── Uploads ───────────────────────────────────────────────
-  async upload(prefix: 'events' | 'forum', userId: string, dataUrl: unknown) {
-    return { url: await this.storage.putDataUrl(prefix, userId, dataUrl) };
+  async upload(prefix: 'events' | 'forum', userId: string, dataUrl: unknown, crop?: unknown) {
+    return { url: await this.storage.putDataUrl(prefix, userId, dataUrl, { crop }) };
   }
 }
 
