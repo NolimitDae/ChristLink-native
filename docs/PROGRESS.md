@@ -1300,6 +1300,13 @@ No app or backend code changed. Marketing work only.
   6-second motion loop each. Same private ads page; round two's countdown video and group chat kept as extras.
   Copied to the user's Google Drive, folder "Christ Link ads": ready-to-run files, extras, an "Ad copy and settings"
   doc, and the source files (ad.html + render scripts + README) to redraw the ads later.
+- Instagram scheduling: Shoutrrr (coollabsio/shoutrrr, self-hosted scheduler with an API) runs in a separate Railway
+  project "Shoutrrr" (SQLite on one volume at /var/www/html/storage, runs as root for the volume). Not finished: the
+  user must sign up first (first account becomes owner), create a Meta app, put its App ID/secret in Railway, connect
+  Instagram and make an API key. Then posts can be scheduled through its API.
+- Daily carousels: 7 engagement carousels (one per weekday: church-team tips, verses, this-or-that, how-to, visitor
+  tips, winter ideas, weekly prayers), 56 slides on brand, captions and a Jan 2-8 schedule, in Drive folder
+  "Christ Link daily carousels" with the generator. Verse text only from lib/verses.ts (WEB).
 - Not done: nothing was posted. Instagram can't be posted to from a cloud session, and the user's computer
   (Davids-Legion) doesn't offer folders to cloud sessions. Post by hand or schedule in Meta Business Suite.
 - Test: event short links in the captions (christlinksocial.com/e/...) open the right event on a phone.
