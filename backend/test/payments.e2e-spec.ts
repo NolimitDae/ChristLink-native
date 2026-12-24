@@ -164,7 +164,7 @@ describe('Payments, tickets, refunds, check-in, wallet (e2e)', () => {
   it('my-tickets returns tickets with event fields', async () => {
     const res = await http.get('/api/my-tickets').set(as('buyer')).expect(200);
     expect(res.body.tickets).toHaveLength(2);
-    expect(res.body.tickets[0]).toMatchObject({ event_name: 'Worship Night', ticket_type_name: 'GA', event_host_id: users.host.id, checked_in: false, checked_in_at: null });
+    expect(res.body.tickets[0]).toMatchObject({ event_name: 'Worship Night', ticket_type_name: 'GA', event_host_id: users.host.id, event_status: 'published', checked_in: false, checked_in_at: null });
   });
 
   it('verify checks a ticket in once, host only', async () => {

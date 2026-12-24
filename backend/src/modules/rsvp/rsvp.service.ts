@@ -32,7 +32,7 @@ export class RsvpService {
     if (!rows.length) return { rsvps: [] };
     const events = await this.prisma.events.findMany({
       where: { id: { in: [...new Set(rows.map((r) => r.event_id))] } },
-      select: { id: true, name: true, start_date: true, end_date: true, city: true, venue_name: true, cover_url: true },
+      select: { id: true, name: true, start_date: true, end_date: true, city: true, venue_name: true, cover_url: true, status: true },
     });
     const byId = new Map(events.map((e) => [e.id, e]));
     return {
@@ -46,6 +46,7 @@ export class RsvpService {
           event_city: ev?.city,
           event_venue_name: ev?.venue_name,
           event_cover_url: ev?.cover_url,
+          event_status: ev?.status,
           type: 'rsvp',
         };
       }),

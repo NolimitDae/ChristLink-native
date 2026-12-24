@@ -205,6 +205,8 @@ export interface RSVP {
   event_end_date?: string;
   event_city?: string;
   event_cover_url?: string;
+  /** Whether the event is still on (older servers don't send it). */
+  event_status?: EventStatus;
   event_venue_name?: string;
 }
 
@@ -234,6 +236,8 @@ export interface Ticket {
   event_city?: string;
   event_venue_name?: string;
   event_cover_url?: string;
+  /** Whether the event is still on (older servers don't send it). */
+  event_status?: EventStatus;
   ticket_type_name?: string;
   ticket_types?: { name?: string } | null;
   profiles?: PersonSummary & { email?: string };

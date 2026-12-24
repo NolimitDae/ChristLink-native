@@ -24,6 +24,7 @@ import { STRIPE_PK, SENTRY_DSN, STRIPE_MERCHANT_ID } from '../lib/constants';
 import { storage } from '../lib/storage';
 import { registerForPushNotifications, routeForNotification, useLastNotificationResponse } from '../lib/notifications';
 import { EventQuickActionsHost } from '../components/EventQuickActions';
+import { RestoreReminders } from '../components/event/RestoreReminders';
 import { GettingStartedHost } from '../components/setup/GettingStartedHost';
 import { GettingStartedProvider } from '../contexts/GettingStartedContext';
 import { legacyHashRoute } from '../lib/legacyLinks';
@@ -158,6 +159,7 @@ function RootNavigator() {
       <OfflineBanner />
       <EventQuickActionsHost />
       <GettingStartedHost />
+      <RestoreReminders />
       {splash}
     </>
   );

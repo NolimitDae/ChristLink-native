@@ -33,7 +33,7 @@ export class TicketsService {
     const eventIds = [...new Set(rows.map((t) => t.event_id))];
     const typeIds = [...new Set(rows.map((t) => t.ticket_type_id))];
     const [events, types, checkins] = await Promise.all([
-      this.prisma.events.findMany({ where: { id: { in: eventIds } }, select: { id: true, name: true, start_date: true, city: true, cover_url: true, host_id: true } }),
+      this.prisma.events.findMany({ where: { id: { in: eventIds } }, select: { id: true, name: true, start_date: true, city: true, cover_url: true, host_id: true, status: true } }),
       this.prisma.ticket_types.findMany({ where: { id: { in: typeIds } }, select: { id: true, name: true } }),
       this.prisma.ticket_checkins.findMany({ where: { ticket_id: { in: rows.map((t) => t.id) } }, select: { ticket_id: true, checked_in_at: true } }),
     ]);
@@ -48,6 +48,7 @@ export class TicketsService {
         event_city: ev.get(t.event_id)?.city,
         event_cover_url: ev.get(t.event_id)?.cover_url,
         event_host_id: ev.get(t.event_id)?.host_id,
+        event_status: ev.get(t.event_id)?.status,
         ticket_type_name: tt.get(t.ticket_type_id)?.name,
         checked_in: ci.has(t.id),
         checked_in_at: ci.get(t.id) || null,

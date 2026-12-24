@@ -1276,6 +1276,19 @@ skeletons for seconds, and "Draft — pending legal review" on the terms.
   (was church → ids → each event). Profile saved events: one request instead of one per saved event.
 - Test: open a church with linked events and Profile → Saved; both should fill in noticeably faster.
 
+## 2026-12-24: reminders restored for people who already RSVP'd
+
+**Changed**: the old "send now" bug used up event reminders as they were set. A few seconds after opening, the app now sets
+the missing day-before and hour-before reminders for every upcoming event the member has an RSVP or ticket for
+(`restoreEventReminders`). It runs on every launch, so signing back in or reinstalling gets them back too. It skips
+cancelled events (`event_status`, new in my-rsvps and my-tickets) and members who turned event reminders off.
+
+**Not finished**: Serve shifts and church visits aren't restored. Reminders live on each phone, so nothing comes back until
+that person opens the updated app.
+
+**Test**: with an upcoming RSVP from before the update, open the app, wait 10 seconds, close it; a reminder should come a day
+and an hour before the event.
+
 ## 2026-12-24: church events say "Hosted by" the church
 
 **Changed**: an event on a church's page (linked, or by default because the host runs that church) shows "Hosted by" with

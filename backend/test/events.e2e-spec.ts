@@ -151,7 +151,7 @@ describe('Events, RSVP and forum (e2e)', () => {
     await http.post('/api/rsvp').set(as('host')).send({ eventId }).expect(400, { error: 'Event is at full capacity.' });
 
     const mine = await http.get('/api/my-rsvps').set(as('friend')).expect(200);
-    expect(mine.body.rsvps[0]).toMatchObject({ event_id: eventId, event_name: 'Worship Night', event_city: 'Austin', type: 'rsvp' });
+    expect(mine.body.rsvps[0]).toMatchObject({ event_id: eventId, event_name: 'Worship Night', event_city: 'Austin', event_status: 'published', type: 'rsvp' });
     const myEvents = await http.get('/api/my-events').set(as('host')).expect(200);
     expect(myEvents.body.events[0]).toMatchObject({ id: eventId, attendee_count: 2, confirmed_rsvps: 2 });
   });
