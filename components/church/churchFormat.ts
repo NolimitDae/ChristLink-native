@@ -1,3 +1,4 @@
+import { foreignCountry } from '../../lib/countries';
 import { nextOccurrences, WEEKDAYS, type RecurringRule } from '../../lib/recurrence';
 import { FeatureError } from '../../lib/features';
 import type { Church, ChurchRecurringEvent } from '../../lib/types';
@@ -101,8 +102,8 @@ export function errorMessage(err: unknown, fallback = 'Something went wrong. Ple
   return err instanceof Error && err.message ? err.message : fallback;
 }
 
-export function churchPlace(church: Pick<Church, 'city' | 'state'>): string {
-  return [church.city, church.state].filter(Boolean).join(', ');
+export function churchPlace(church: Pick<Church, 'city' | 'state' | 'country'>): string {
+  return [church.city, church.state, foreignCountry(church.country)].filter(Boolean).join(', ');
 }
 
 export function todayYmd(now = new Date()): string {

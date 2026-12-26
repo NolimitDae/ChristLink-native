@@ -2,7 +2,7 @@ import { flyerToPreview, FlyerReaderService } from './flyer-reader';
 
 const flyer = (patch: Record<string, unknown> = {}) => ({
   is_event_flyer: true, name: ' City <b>Worship</b> Night ', organizer_name: 'Grace Chapel', start_local: '2026-12-05T19:00', end_local: null,
-  format: 'in_person' as const, venue_name: 'Grace Chapel', address: '12 Main St', city: 'Dover', state: 'DE', zip: '19901',
+  format: 'in_person' as const, venue_name: 'Grace Chapel', address: '12 Main St', city: 'Dover', state: 'DE', zip: '19901', country: 'USA',
   description: 'An evening of worship.', link: 'gracechapel.org/worship',
   ...patch,
 });
@@ -11,7 +11,7 @@ describe('flyer reading', () => {
   it('turns what the model read into form fields, tidied', () => {
     expect(flyerToPreview(flyer())).toEqual({
       name: 'City Worship Night', organizer_name: 'Grace Chapel', start_date: '2026-12-05T19:00', format: 'in_person', venue_name: 'Grace Chapel',
-      address: '12 Main St', city: 'Dover', state: 'DE', zip: '19901', description: 'An evening of worship.', ticket_url: 'https://gracechapel.org/worship',
+      address: '12 Main St', city: 'Dover', state: 'DE', zip: '19901', country: 'US', description: 'An evening of worship.', ticket_url: 'https://gracechapel.org/worship',
     });
   });
 
@@ -25,7 +25,7 @@ describe('flyer reading', () => {
 
   it('gives nothing for a picture that is not a flyer', () => {
     expect(flyerToPreview(flyer({ is_event_flyer: false }))).toBeNull();
-    expect(flyerToPreview({ is_event_flyer: true, name: null, organizer_name: null, start_local: null, end_local: null, format: null, venue_name: null, address: null, city: null, state: null, zip: null, description: null, link: null })).toBeNull();
+    expect(flyerToPreview({ is_event_flyer: true, name: null, organizer_name: null, start_local: null, end_local: null, format: null, venue_name: null, address: null, city: null, state: null, zip: null, country: null, description: null, link: null })).toBeNull();
   });
 
   it('is off, and makes no request, without an API key', async () => {

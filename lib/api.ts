@@ -737,6 +737,7 @@ export interface RepostInput {
   city?: string | null;
   state?: string | null;
   zip?: string | null;
+  country?: string | null;
   online_url?: string | null;
   cover_url?: string | null;
   source_url?: string | null;

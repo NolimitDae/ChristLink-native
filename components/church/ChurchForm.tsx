@@ -3,8 +3,10 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { useTheme } from '../../contexts/ThemeContext';
 import { WEEKDAYS } from '../../lib/recurrence';
 import { MAX_GIVING_LINKS, toGivingLinks } from '../../lib/giving';
+import { deviceCountry } from '../../lib/countries';
 import type { Church } from '../../lib/types';
 import { AppText, Button, Chip, Field, IconButton } from '../ui';
+import { AddressFields } from '../address/AddressFields';
 import { TimeField } from './TimeField';
 import { validLeaders, validServiceTimes } from './churchFormat';
 
@@ -15,6 +17,7 @@ export interface ChurchFormValues {
   city: string;
   state: string;
   zip: string;
+  country: string;
   about: string;
   website_url: string;
   livestream_url: string;
@@ -31,6 +34,7 @@ export function valuesFromChurch(c?: Partial<Church> | null): ChurchFormValues {
     city: c?.city ?? '',
     state: c?.state ?? '',
     zip: c?.zip ?? '',
+    country: c ? c.country ?? '' : deviceCountry(),
     about: c?.about ?? '',
     website_url: c?.website_url ?? '',
     livestream_url: c?.livestream_url ?? '',
@@ -55,6 +59,7 @@ export function toChurchPatch(v: ChurchFormValues): Partial<Church> & { name: st
     city: opt(v.city),
     state: opt(v.state),
     zip: opt(v.zip),
+    country: opt(v.country),
     about: opt(v.about),
     website_url: cleanUrl(v.website_url),
     livestream_url: cleanUrl(v.livestream_url),
@@ -223,12 +228,7 @@ export function ChurchForm({ initial, submitLabel, giving, onSubmit }: ChurchFor
         <Field label="About" value={v.about} onChangeText={set('about')} multiline placeholder="Who you are, what to expect on a Sunday…" />
       </Group>
       <Group title="Location">
-        <Field label="Street address" value={v.address} onChangeText={set('address')} textContentType="streetAddressLine1" />
-        <View style={styles.inline}>
-          <Field label="City" value={v.city} onChangeText={set('city')} containerStyle={{ flex: 2 }} textContentType="addressCity" />
-          <Field label="State" value={v.state} onChangeText={set('state')} containerStyle={{ flex: 1 }} autoCapitalize="characters" maxLength={2} />
-          <Field label="ZIP" value={v.zip} onChangeText={set('zip')} containerStyle={{ flex: 1.2 }} keyboardType="number-pad" maxLength={10} />
-        </View>
+        <AddressFields value={v} onChange={patch => setV(prev => ({ ...prev, ...patch }))} />
       </Group>
       <Group title="Links">
         <Field label="Website" value={v.website_url} onChangeText={set('website_url')} autoCapitalize="none" keyboardType="url" placeholder="yourchurch.org" />

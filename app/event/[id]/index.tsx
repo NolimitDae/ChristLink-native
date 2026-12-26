@@ -59,6 +59,7 @@ import { SeriesDates } from '../../../components/event/SeriesDates';
 import { EventPolls } from '../../../components/event/EventPolls';
 import { SongCard } from '../../../components/music/SongCard';
 import { HostRow } from '../../../components/event/HostRow';
+import { countryName, foreignCountry } from '../../../lib/countries';
 import { ChurchLinks } from '../../../components/event/ChurchLinks';
 import { useAttendance } from '../../../components/event/useAttendance';
 import { LIVE, useLive } from '../../../hooks/useLive';
@@ -427,9 +428,9 @@ export default function EventDetailScreen() {
   const repost = !!event.is_repost;
   const links = repostLinks(event);
   const openLink = (link: string) => Linking.openURL(link).catch(() => showToast('Could not open link', 'error'));
-  const place = [event.address, event.city, event.state].filter(Boolean).join(', ');
+  const place = [event.address, event.city, event.state, foreignCountry(event.country)].filter(Boolean).join(', ');
 
-  const mapPlace = { parts: [event.venue_name, event.address, event.city, event.state, event.zip], lat: event.lat, lng: event.lng };
+  const mapPlace = { parts: [event.venue_name, event.address, event.city, event.state, event.zip, countryName(event.country)], lat: event.lat, lng: event.lng };
   const openMaps = (directions = false) => {
     openInMaps(mapPlace, { directions }).catch(() => showToast('Could not open maps', 'error'));
   };

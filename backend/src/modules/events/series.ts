@@ -54,7 +54,7 @@ const durationMinutes = (start: Date | null, end: Date | null) =>
 /** Fields a new date copies from the latest date of its series. */
 const COPY = {
   host_id: true, name: true, description: true, emoji: true, event_type: true, age_group: true, format: true,
-  denomination: true, tags: true, venue_name: true, address: true, city: true, state: true, zip: true, online_url: true,
+  denomination: true, tags: true, venue_name: true, address: true, city: true, state: true, zip: true, country: true, online_url: true,
   max_capacity: true, cover_url: true, image_url: true, gallery_urls: true, forum_enabled: true, lat: true, lng: true,
   requires_approval: true, song: true, hidden_from_church: true,
 } as const;

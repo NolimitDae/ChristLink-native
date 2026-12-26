@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import Anthropic from '@anthropic-ai/sdk';
 import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod';
 import { z } from 'zod';
+import { toCountryCode } from '../../common/country';
 import { optimizeImage } from '../storage/storage.service';
 import type { EventPreview } from './link-preview';
 
@@ -27,6 +28,7 @@ const FlyerSchema = z.object({
   city: text,
   state: text.describe('State or region as printed, e.g. DE.'),
   zip: text,
+  country: text.describe('Country, only if it is printed or certain from the printed address or phone code.'),
   description: text.describe('One to three plain sentences from the flyer’s own wording about what the event is. No invented details.'),
   link: text.describe('A website or ticket link printed on the flyer, exactly as printed. Null if none.'),
 });
@@ -52,6 +54,7 @@ export function flyerToPreview(f: Flyer): Omit<EventPreview, 'source_url'> | nul
     city: clean(f.city, 100),
     state: clean(f.state, 50),
     zip: clean(f.zip, 20),
+    country: toCountryCode(f.country),
     description: clean(f.description, 2000),
   };
   // A printed link is only a suggestion for the form; the server re-checks every link when the repost is saved

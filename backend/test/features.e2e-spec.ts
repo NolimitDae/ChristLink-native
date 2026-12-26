@@ -320,6 +320,14 @@ describe('Native features (e2e)', () => {
     await http.post(`/api/churches/${id}/events`).set(auth(ann)).send({ event_id: eventId }).expect(200);
     expect((await http.get(`/api/churches/${id}/events`).expect(200)).body).toEqual([eventId]);
 
+    // Country: a two-letter code; the same church name in the same-named city elsewhere is another church
+    expect((await http.patch(`/api/churches/${id}`).set(auth(ann)).send({ country: 'NG', state: 'Lagos', zip: '100001' }).expect(200)).body).toMatchObject({ country: 'NG', state: 'Lagos' });
+    await http.patch(`/api/churches/${id}`).set(auth(ann)).send({ country: 'Nigeria' }).expect(400);
+    const listing = { name: `${churchName} Twin`, city: 'Birmingham', as_member: true };
+    const uk = await http.post('/api/churches').set(auth(cat)).send({ ...listing, country: 'GB' }).expect(200);
+    expect((await http.post('/api/churches').set(auth(cat)).send({ ...listing, country: 'GB' }).expect(200)).body.id).toBe(uk.body.id);
+    expect((await http.post('/api/churches').set(auth(cat)).send({ ...listing, country: 'US' }).expect(200)).body.id).not.toBe(uk.body.id);
+
     // Logo and banner
     const art = await http.patch(`/api/churches/${id}`).set(auth(ann)).send({ logo_url: 'https://files.example.com/l.png', banner_url: 'https://files.example.com/b.jpg' }).expect(200);
     expect(art.body).toMatchObject({ logo_url: 'https://files.example.com/l.png', banner_url: 'https://files.example.com/b.jpg' });

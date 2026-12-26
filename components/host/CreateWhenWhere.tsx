@@ -4,6 +4,7 @@ import { makeStyles, useTheme } from '../../contexts/ThemeContext';
 import { EVENT_FORMATS } from '../../lib/constants';
 import { REPEAT_CHOICES, REPEAT_CHOICE_LABELS, repeatSentence, type RepeatChoice } from '../../lib/eventRepeat';
 import type { Event } from '../../lib/types';
+import { AddressFields } from '../address/AddressFields';
 import { AppText, Field, ListRow } from '../ui';
 import { ChipWrap, Label } from './CreateBasics';
 import { DateTimeField, nextRoundHour } from './DateTimeField';
@@ -116,12 +117,7 @@ export function CreateWhenWhere({ draft, update, errors, editing, existing }: St
       {showPlace ? (
         <View style={{ gap: t.space.md }}>
           <Field label="Venue" value={draft.venue_name} onChangeText={venue_name => update({ venue_name })} placeholder="Grace Fellowship Hall" error={errors.venue_name} />
-          <Field label="Street address" value={draft.address} onChangeText={address => update({ address })} placeholder="123 Main St" autoComplete="street-address" error={errors.address} />
-          <View style={s.row}>
-            <Field label="City" value={draft.city} onChangeText={city => update({ city })} containerStyle={{ flex: 2 }} error={errors.city} autoComplete="postal-address-locality" />
-            <Field label="State" value={draft.state} onChangeText={state => update({ state })} containerStyle={{ flex: 1 }} maxLength={50} autoCapitalize="characters" error={errors.state} />
-          </View>
-          <Field label="ZIP" value={draft.zip} onChangeText={zip => update({ zip })} keyboardType="number-pad" maxLength={10} containerStyle={{ width: 140 }} error={errors.zip} />
+          <AddressFields value={draft} onChange={update} errors={errors} />
         </View>
       ) : null}
 

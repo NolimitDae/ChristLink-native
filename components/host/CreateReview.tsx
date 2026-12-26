@@ -1,6 +1,7 @@
 import React from 'react';
 import { useWindowDimensions, View } from 'react-native';
 import { CardField } from '@stripe/stripe-react-native';
+import { foreignCountry } from '../../lib/countries';
 import { makeStyles, useTheme } from '../../contexts/ThemeContext';
 import { eventFormatLabel, formatDateLong, formatTimeRange } from '../../lib/format';
 import { formatCents, LISTING_FEE_CENTS } from '../../lib/fees';
@@ -56,7 +57,7 @@ export function CreateReview(p: ReviewProps) {
   const where =
     d.format === 'online'
       ? 'Online'
-      : [d.venue_name, d.address, [d.city, d.state].filter(Boolean).join(', '), d.zip].filter(x => x && x.trim()).join(' · ') || 'Location TBA';
+      : [d.venue_name, d.address, [d.city, d.state].filter(Boolean).join(', '), d.zip, foreignCountry(d.country)].filter(x => x && x.trim()).join(' · ') || 'Location TBA';
   const tickets = d.is_paid
     ? p.preview.ticket_types.map(tt => `${tt.name} ${formatCents(tt.price_cents)}`).join(', ') || 'No ticket types yet'
     : 'Free RSVP';
