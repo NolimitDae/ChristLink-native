@@ -1,5 +1,6 @@
 import { BadRequestException, Logger } from '@nestjs/common';
 import { Prisma } from '../../../prisma/generated/client';
+import { countryName } from '../../common/country';
 import { PrismaService } from '../../prisma/prisma.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { topUpSeries } from './series';
@@ -60,10 +61,11 @@ export function haversineMiles(lat1: number, lng1: number, lat2: number, lng2: n
   return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
-/** server.js geocodeAddress: Nominatim (free, no key). Null on any failure. */
-export async function geocodeAddress(parts: unknown[]): Promise<{ lat: number; lng: number } | null> {
-  const q = parts.filter((p) => typeof p === 'string' && p).join(', ');
-  if (!q) return null;
+/** server.js geocodeAddress: Nominatim (free, no key). Null on any failure. The country keeps Birmingham, UK out of Alabama. */
+export async function geocodeAddress(parts: unknown[], country?: unknown): Promise<{ lat: number; lng: number } | null> {
+  const place = parts.filter((p) => typeof p === 'string' && p);
+  if (!place.length) return null;
+  const q = [...place, countryName(country)].filter(Boolean).join(', ');
   try {
     const res = await fetch(`https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(q)}&format=json&limit=1`, {
       headers: { 'User-Agent': 'ChristLink/1.0' },
@@ -94,7 +96,7 @@ export function eventsWithDetails(where: Prisma.Sql, tail: Prisma.Sql = Prisma.e
   return Prisma.sql`
     select e.id, e.host_id, e.name, e.description, e.emoji, e.cover_url, e.gallery_urls, e.event_type, e.age_group,
       e.format, e.denomination, e.tags, e.is_paid, e.absorb_stripe_fee, e.start_date, e.end_date, e.venue_name,
-      e.address, e.city, e.state, e.zip, e.online_url, e.max_capacity, e.forum_enabled, e.status, e.listing_fee_paid,
+      e.address, e.city, e.state, e.zip, e.country, e.online_url, e.max_capacity, e.forum_enabled, e.status, e.listing_fee_paid,
       e.listing_payment_id, e.publish_at, e.lat, e.lng, e.created_at, e.updated_at,
       p.full_name as host_name, p.avatar_url as host_avatar, p.avatar_color as host_avatar_color,
       ${HOST_CHURCH} as host_church,

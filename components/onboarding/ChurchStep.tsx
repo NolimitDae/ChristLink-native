@@ -4,6 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { makeStyles, useTheme } from '../../contexts/ThemeContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { useToast } from '../../contexts/ToastContext';
+import { churchPlace } from '../church/churchFormat';
 import { AddChurchSheet, type NewChurchDraft } from '../church/AddChurchSheet';
 import { createChurchFromDraft, PENDING_NEW_CHURCH_ID, setPendingNewChurch } from './pendingChurch';
 import { FeatureError, searchChurches } from '../../lib/features';
@@ -31,7 +32,7 @@ export function ChurchStep({ selectedId, onSelect }: { selectedId: string | null
     if (!session) {
       // Guests: remember it; it's created and set as their Home Church right after they sign in
       await setPendingNewChurch(draft);
-      const pending = { id: PENDING_NEW_CHURCH_ID, name: draft.name, city: draft.city, state: draft.state, denomination: draft.denomination, verified: false } as Church;
+      const pending = { id: PENDING_NEW_CHURCH_ID, name: draft.name, city: draft.city, state: draft.state, country: draft.country, denomination: draft.denomination, verified: false } as Church;
       setAdded(pending);
       onSelect(pending);
       setAdding(false);
@@ -147,8 +148,8 @@ export function ChurchStep({ selectedId, onSelect }: { selectedId: string | null
                   </View>
                   <AppText variant="caption" tone="muted" numberOfLines={1}>
                     {c.id === PENDING_NEW_CHURCH_ID
-                      ? `${[c.city, c.state].filter(Boolean).join(', ')} · added when you sign in`
-                      : [c.denomination, [c.city, c.state].filter(Boolean).join(', ')].filter(Boolean).join(' · ') || 'Church'}
+                      ? `${churchPlace(c)} · added when you sign in`
+                      : [c.denomination, churchPlace(c)].filter(Boolean).join(' · ') || 'Church'}
                   </AppText>
                 </View>
                 <Ionicons name={selected ? 'radio-button-on' : 'radio-button-off'} size={22} color={selected ? t.c.gold : t.c.textFaint} />

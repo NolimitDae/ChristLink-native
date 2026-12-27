@@ -1,4 +1,5 @@
 import type { RepostInput, RepostPreview } from './api';
+import { deviceCountry } from './countries';
 import type { Event } from './types';
 
 /** The "Share an event" form (app/event/repost.tsx): text as typed, dates as Date. */
@@ -14,6 +15,7 @@ export interface RepostDraft {
   city: string;
   state: string;
   zip: string;
+  country: string;
   online_url: string;
   event_type: string;
   description: string;
@@ -24,7 +26,7 @@ export interface RepostDraft {
 
 export const emptyRepostDraft: RepostDraft = {
   link: '', name: '', organizer_name: '', start: null, end: null, format: 'in_person', venue_name: '', address: '', city: '', state: '',
-  zip: '', online_url: '', event_type: '', description: '', cover_url: '', source_url: '', ticket_url: '',
+  zip: '', country: deviceCountry(), online_url: '', event_type: '', description: '', cover_url: '', source_url: '', ticket_url: '',
 };
 
 const toDate = (v?: string | null): Date | null => {
@@ -36,7 +38,7 @@ const toDate = (v?: string | null): Date | null => {
 /** Fills the form from what a listing link or a flyer gave. Only what it provided is changed; the rest stays as typed. */
 export function applyPreview(draft: RepostDraft, p: Partial<RepostPreview>): RepostDraft {
   const next: RepostDraft = { ...draft };
-  const text: (keyof RepostPreview & keyof RepostDraft)[] = ['name', 'organizer_name', 'venue_name', 'address', 'city', 'state', 'zip', 'online_url', 'event_type', 'description', 'cover_url', 'source_url', 'ticket_url'];
+  const text: (keyof RepostPreview & keyof RepostDraft)[] = ['name', 'organizer_name', 'venue_name', 'address', 'city', 'state', 'zip', 'country', 'online_url', 'event_type', 'description', 'cover_url', 'source_url', 'ticket_url'];
   for (const k of text) {
     const v = p[k];
     if (typeof v === 'string' && v.trim()) (next[k] as string) = v;
@@ -61,6 +63,7 @@ export function draftFromRepost(e: Event): RepostDraft {
     city: e.city ?? '',
     state: e.state ?? '',
     zip: e.zip ?? '',
+    country: e.country ?? '',
     online_url: e.online_url ?? '',
     event_type: e.event_type ?? '',
     description: e.description ?? '',
@@ -114,6 +117,7 @@ export function repostPayload(d: RepostDraft): RepostInput {
     city: inPerson ? opt(d.city) : null,
     state: inPerson ? opt(d.state) : null,
     zip: inPerson ? opt(d.zip) : null,
+    country: inPerson ? opt(d.country) : null,
     online_url: online ? tidyLink(d.online_url) || null : null,
     cover_url: opt(d.cover_url),
     source_url: tidyLink(d.source_url) || null,

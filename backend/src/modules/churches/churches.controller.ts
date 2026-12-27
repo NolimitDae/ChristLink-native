@@ -1,6 +1,6 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Query, Res } from '@nestjs/common';
 import {
-  IsArray, IsBoolean, IsDateString, IsInt, IsNumber, IsOptional, IsString, IsUrl, IsUUID, Length, Max, MaxLength, Min,
+  IsArray, IsBoolean, IsDateString, IsInt, IsNumber, IsOptional, IsString, IsUrl, IsUUID, Length, Matches, Max, MaxLength, Min,
 } from 'class-validator';
 import { Transform } from 'class-transformer';
 import type { Response } from 'express';
@@ -15,6 +15,7 @@ export class ChurchDto {
   @IsOptional() @IsString() @MaxLength(120) city?: string | null;
   @IsOptional() @IsString() @MaxLength(60) state?: string | null;
   @IsOptional() @IsString() @MaxLength(20) zip?: string | null;
+  @IsOptional() @Matches(/^[A-Z]{2}$/) country?: string | null;
   @IsOptional() @IsNumber() lat?: number | null;
   @IsOptional() @IsNumber() lng?: number | null;
   // Raw values: implicit conversion turned each object into [] ([[], []] broke the home church card). Checked by parseServiceTimes.

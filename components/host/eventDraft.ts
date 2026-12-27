@@ -1,4 +1,5 @@
 import { createEventSchema } from '../../lib/validation';
+import { deviceCountry } from '../../lib/countries';
 import { cleanPoll } from '../../lib/polls';
 import { parseDollarsToCents } from '../../lib/fees';
 import { deviceTimeZone, isRepeatRule, localDay, type RepeatChoice } from '../../lib/eventRepeat';
@@ -30,6 +31,7 @@ export interface EventDraft {
   city: string;
   state: string;
   zip: string;
+  country: string;
   online_url: string;
   max_capacity: string;
   schedule: boolean;
@@ -75,6 +77,7 @@ export function emptyDraft(): EventDraft {
     city: '',
     state: '',
     zip: '',
+    country: deviceCountry(),
     online_url: '',
     max_capacity: '',
     schedule: false,
@@ -110,6 +113,7 @@ export function draftFromEvent(e: Event): EventDraft {
     city: e.city ?? '',
     state: e.state ?? '',
     zip: e.zip ?? '',
+    country: e.country ?? '',
     online_url: e.online_url ?? '',
     max_capacity: e.max_capacity ? String(e.max_capacity) : '',
     schedule: !!e.publish_at && e.status === 'draft',
@@ -154,6 +158,7 @@ export function draftToPayload(d: EventDraft): CreateEventPayload {
     city: inPerson(d.format) ? opt(d.city) : undefined,
     state: inPerson(d.format) ? opt(d.state) : undefined,
     zip: inPerson(d.format) ? opt(d.zip) : undefined,
+    country: inPerson(d.format) ? opt(d.country) : undefined,
     online_url: online(d.format) ? opt(d.online_url) : undefined,
     max_capacity: Number.isFinite(cap) && cap > 0 ? cap : undefined,
     forum_enabled: d.forum_enabled,
@@ -166,7 +171,7 @@ export function draftToPayload(d: EventDraft): CreateEventPayload {
 }
 
 /** Text fields an edit may empty; the PATCH needs null for them, since an omitted field keeps its old value. */
-const CLEARABLE = ['description', 'venue_name', 'address', 'city', 'state', 'zip', 'online_url'] as const;
+const CLEARABLE = ['description', 'venue_name', 'address', 'city', 'state', 'zip', 'country', 'online_url'] as const;
 
 /** draftToPayload for an edit: emptied or no-longer-applicable fields (an online event's old venue) become null. */
 export function draftToUpdatePayload(d: EventDraft): Record<string, unknown> {
@@ -205,6 +210,7 @@ export function draftToPreviewEvent(d: EventDraft, hostId: string, hostName: str
     venue_name: opt(d.venue_name),
     city: opt(d.city),
     state: opt(d.state),
+    country: opt(d.country),
     online_url: opt(d.online_url),
     cover_url: d.cover_url ?? undefined,
     gallery_urls: d.gallery_urls,

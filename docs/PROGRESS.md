@@ -1276,6 +1276,17 @@ skeletons for seconds, and "Draft — pending legal review" on the terms.
   (was church → ids → each event). Profile saved events: one request instead of one per saved event.
 - Test: open a church with linked events and Profile → Saved; both should fill in noticeably faster.
 
+## 2026-12-26: addresses for any country
+
+**Changed**: events, shared events and churches have a `country` (two-letter code, migration `20261226000000_country`; null on
+older rows). All four address forms use `components/address/AddressFields.tsx`: a searchable country list (starts at the
+phone's region), region and postal code named the local way, letters allowed in postal codes, full region names. The map
+lookup includes the country. Addresses outside the US show the country. Links and flyers fill it in when they give it.
+
+**Not finished**: paid events still need a US host and charge US dollars; dates, times and miles are US style.
+
+**Test**: create an event and edit a church with a UK or Nigerian address; check the map pin and Directions.
+
 ## 2026-12-24: Serve and church visit reminders restored too
 
 **Changed**: the restore on launch (`lib/restoreReminders.ts`) now also covers Serve shifts the member signed up for and

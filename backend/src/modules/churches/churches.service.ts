@@ -107,6 +107,7 @@ export class ChurchesService {
           hidden: false,
           name: { equals: fields.name.trim(), mode: 'insensitive' },
           city: { equals: fields.city.trim(), mode: 'insensitive' },
+          ...(fields.country ? { OR: [{ country: null }, { country: fields.country }] } : {}),
         },
       });
       if (existing) return existing;

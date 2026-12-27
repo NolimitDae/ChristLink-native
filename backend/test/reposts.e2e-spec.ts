@@ -82,6 +82,7 @@ describe('Reposts: sharing an event from another platform (e2e)', () => {
     await bad({ start_date: undefined }, 'Add when the event starts.');
     await bad({ start_date: inDays(-3) }, 'That date has already passed.');
     await bad({ end_date: inDays(9) }, 'The end must be after the start.');
+    await bad({ country: 'Narnia' }, 'Invalid country.');
     await bad({ city: '' }, 'Add the city where it’s happening.');
     await bad({ source_url: 'http://localhost:4000/admin' }, 'That link can’t be used.');
     await bad({ ticket_url: 'javascript:alert(1)' }, 'That doesn’t look like a link.');

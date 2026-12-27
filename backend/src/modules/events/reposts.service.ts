@@ -7,6 +7,7 @@ import { CacheService } from '../../cache/cache.service';
 import { MAX_UPLOAD_BYTES, parseDataUrl, StorageService } from '../storage/storage.service';
 import { FlyerReaderService } from './flyer-reader';
 import { JsonError } from '../payments/json-error';
+import { parseCountry } from '../../common/country';
 import { dbBadRequest, geocodeAddress, isUuid, sanitizeText, toDate } from './event-helpers';
 import { EventPreview, fetchImageDataUrl, fetchListingHtml, normalizeListingUrl, parseEventPage, publicHttpUrl } from './link-preview';
 import { assertAllowed } from '../../common/content-filter';
@@ -109,6 +110,7 @@ export class RepostsService {
     if (has('city')) out.city = str(body.city, 'City', 100);
     if (has('state')) out.state = str(body.state, 'State', 50);
     if (has('zip')) out.zip = str(body.zip, 'ZIP', 20);
+    if (has('country')) out.country = parseCountry(body.country);
     if (has('cover_url')) out.cover_url = str(body.cover_url, 'Image', 1000);
     if (has('online_url')) out.online_url = repostLink(body.online_url);
     if (has('source_url')) out.source_url = repostLink(body.source_url);
@@ -138,7 +140,7 @@ export class RepostsService {
     const recent = await this.prisma.events.count({ where: { host_id: userId, is_repost: true, created_at: { gte: new Date(Date.now() - DAY) } } });
     if (recent >= REPOSTS_PER_DAY) throw new HttpException(`You can share up to ${REPOSTS_PER_DAY} events a day. Try again tomorrow.`, 429);
 
-    const coords = f.format !== 'online' ? await geocodeAddress([f.address, f.city, f.state, f.zip]) : null;
+    const coords = f.format !== 'online' ? await geocodeAddress([f.address, f.city, f.state, f.zip], f.country) : null;
     const event = await dbBadRequest(
       this.prisma.events.create({
         data: {
@@ -173,8 +175,8 @@ export class RepostsService {
     const format = (f.format as string | undefined) ?? ev.format;
     const city = 'city' in f ? f.city : ev.city;
     if (format !== 'online' && !city) throw new BadRequestException('Add the city where it’s happening.');
-    if (['address', 'city', 'state', 'zip'].some((k) => k in f) && format !== 'online') {
-      const coords = await geocodeAddress([f.address ?? ev.address, city, f.state ?? ev.state, f.zip ?? ev.zip]);
+    if (['address', 'city', 'state', 'zip', 'country'].some((k) => k in f) && format !== 'online') {
+      const coords = await geocodeAddress([f.address ?? ev.address, city, f.state ?? ev.state, f.zip ?? ev.zip], 'country' in f ? f.country : ev.country);
       if (coords) Object.assign(f, coords);
     }
     const event = await dbBadRequest(this.prisma.events.update({ where: { id }, data: { ...f, updated_at: new Date() } }));

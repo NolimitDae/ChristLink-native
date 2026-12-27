@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import * as WebBrowser from 'expo-web-browser';
+import { foreignCountry } from '../../lib/countries';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { useAppData } from '../../contexts/AppDataContext';
@@ -16,7 +17,7 @@ import { AppText, BottomSheet, Button, EmptyState, IconButton, ListRow, Screen, 
 import { ChurchLogo, VerifiedMark } from '../../components/church/ChurchRow';
 import { Leaders, RecurringList, Section, ServeHere, ServiceTimes } from '../../components/church/ChurchSections';
 import { useChurchPage } from '../../components/church/useChurchPage';
-import { errorMessage, visitOptions } from '../../components/church/churchFormat';
+import { churchPlace, errorMessage, visitOptions } from '../../components/church/churchFormat';
 import { PlanVisitSheet } from '../../components/church/PlanVisitSheet';
 import { PlannedVisits } from '../../components/church/PlannedVisits';
 import { openInMaps } from '../../lib/maps';
@@ -28,7 +29,7 @@ import type { Church } from '../../lib/types';
 const HERO_H = 230;
 
 function fullAddress(c: Church): string {
-  return [c.address, c.city, [c.state, c.zip].filter(Boolean).join(' ')].filter(Boolean).join(', ');
+  return [c.address, c.city, [c.state, c.zip].filter(Boolean).join(' '), foreignCountry(c.country)].filter(Boolean).join(', ');
 }
 
 function ChurchSkeleton() {
@@ -164,7 +165,7 @@ export default function ChurchScreen() {
     shareLink(`${church.name} on Christ Link Social`, shareUrl).catch(() => undefined);
   };
 
-  const subline = [church.denomination, [church.city, church.state].filter(Boolean).join(', ')].filter(Boolean).join(' · ');
+  const subline = [church.denomination, churchPlace(church)].filter(Boolean).join(' · ');
 
   return (
     <View style={{ flex: 1, backgroundColor: t.c.bg }}>

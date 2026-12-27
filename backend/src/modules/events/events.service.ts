@@ -17,6 +17,7 @@ import {
   toInt,
 } from './event-helpers';
 import { applyToUpcoming, createSeries, parseRepeat, seriesSummary, syncDraftSeries, topUpSeries } from './series';
+import { parseCountry } from '../../common/country';
 import { assertAllowed } from '../../common/content-filter';
 import { parseSong } from '../music/song';
 
@@ -38,6 +39,8 @@ export function pickEventFields(body: Body, keys: string[]): Record<string, unkn
     if (STRING_FIELDS.includes(k)) {
       if (v !== null && typeof v !== 'string') throw new BadRequestException(`Invalid ${k}.`);
       out[k] = k === 'name' || k === 'description' ? sanitizeText(v) : v;
+    } else if (k === 'country') {
+      out[k] = parseCountry(v);
     } else if (ARRAY_FIELDS.includes(k)) {
       if (v !== null && !(Array.isArray(v) && v.every((x) => typeof x === 'string'))) throw new BadRequestException(`Invalid ${k}.`);
       out[k] = v ?? [];
@@ -53,7 +56,7 @@ export function pickEventFields(body: Body, keys: string[]): Record<string, unkn
 }
 
 const PATCH_FIELDS = ['name', 'description', 'event_type', 'age_group', 'format', 'denomination', 'tags', 'start_date',
-  'end_date', 'sales_cutoff', 'venue_name', 'address', 'city', 'state', 'zip', 'online_url', 'max_capacity',
+  'end_date', 'sales_cutoff', 'venue_name', 'address', 'city', 'state', 'zip', 'country', 'online_url', 'max_capacity',
   'gallery_urls', 'forum_enabled', 'cover_url', 'song'];
 
 @Injectable()
@@ -173,7 +176,7 @@ export class EventsService {
     }
     await this.prisma.profiles.updateMany({ where: { id: userId, role: 'attendee' }, data: { role: 'host' } });
     // Geocode the address for Near Me radius search
-    const coords = f.format !== 'online' ? await geocodeAddress([f.address, f.city, f.state, f.zip]) : null;
+    const coords = f.format !== 'online' ? await geocodeAddress([f.address, f.city, f.state, f.zip], f.country) : null;
     return dbBadRequest(
       this.prisma.$transaction(async (tx) => {
         const series = repeat ? await createSeries(tx, userId, repeat, f.start_date as Date, (f.end_date as Date | null) ?? null) : null;
@@ -235,9 +238,10 @@ export class EventsService {
       await syncDraftSeries(this.prisma, ev, repeat);
       return this.prisma.events.findUnique({ where: { id } });
     }
-    const addrChanged = ['address', 'city', 'state', 'zip', 'venue_name'].some((k) => body[k] !== undefined);
+    const addrChanged = ['address', 'city', 'state', 'zip', 'country', 'venue_name'].some((k) => body[k] !== undefined);
     if (addrChanged && body.format !== 'online') {
-      const coords = await geocodeAddress([body.address, body.city, body.state, body.zip]);
+      const now = { ...ev, ...updates } as Record<string, unknown>;
+      const coords = await geocodeAddress([now.address, now.city, now.state, now.zip], now.country);
       if (coords) Object.assign(updates, coords);
     }
     updates.updated_at = new Date();

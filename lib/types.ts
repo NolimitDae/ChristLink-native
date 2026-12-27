@@ -105,6 +105,8 @@ export interface Event {
   city?: string;
   state?: string;
   zip?: string;
+  /** Two-letter code (lib/countries.ts); missing on older rows. */
+  country?: string | null;
   online_url?: string;
   max_capacity?: number;
   rsvp_count?: number;
@@ -262,6 +264,8 @@ export interface CreateEventPayload {
   city?: string;
   state?: string;
   zip?: string;
+  /** Two-letter code (lib/countries.ts); missing on older rows. */
+  country?: string | null;
   online_url?: string;
   max_capacity?: number;
   forum_enabled?: boolean;
@@ -399,6 +403,7 @@ export interface Church {
   city?: string | null;
   state?: string | null;
   zip?: string | null;
+  country?: string | null;
   lat?: number | null;
   lng?: number | null;
   service_times: { day: number; time: string; label?: string }[];

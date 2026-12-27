@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { shareLink } from '../lib/share';
 import { useRouter } from 'expo-router';
+import { countryName, foreignCountry } from '../lib/countries';
 import { useTheme } from '../contexts/ThemeContext';
 import { useAppData } from '../contexts/AppDataContext';
 import { useToast } from '../contexts/ToastContext';
@@ -45,7 +46,7 @@ export function EventQuickActionsHost() {
   const close = () => setEvent(null);
   const e = event;
   const saved = e ? savedIds.has(e.id) : false;
-  const place = e ? [e.venue_name, e.address, e.city, e.state].filter(Boolean).join(', ') : '';
+  const place = e ? [e.venue_name, e.address, e.city, e.state, foreignCountry(e.country)].filter(Boolean).join(', ') : '';
   const inPerson = !!e && e.format !== 'online' && (!!place || (typeof e.lat === 'number' && typeof e.lng === 'number'));
   const when = e ? [formatDateShort(e.start_date), formatTime(e.start_date)].filter(Boolean).join(' · ') : '';
 
@@ -111,7 +112,7 @@ export function EventQuickActionsHost() {
               title="Directions"
               onPress={run(ev =>
                 openInMaps(
-                  { parts: [ev.venue_name, ev.address, ev.city, ev.state, ev.zip], lat: ev.lat, lng: ev.lng },
+                  { parts: [ev.venue_name, ev.address, ev.city, ev.state, ev.zip, countryName(ev.country)], lat: ev.lat, lng: ev.lng },
                   { directions: true },
                 ).catch(() => showToast('Could not open maps', 'error')),
               )}

@@ -18,6 +18,7 @@ export async function createChurchFromDraft(d: NewChurchDraft) {
       name: d.name,
       city: d.city,
       state: d.state || null,
+      country: d.country || null,
       address: d.address || null,
       denomination: d.denomination || null,
       as_member: !d.leads,

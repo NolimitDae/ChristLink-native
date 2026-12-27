@@ -61,11 +61,24 @@ describe('Events, RSVP and forum (e2e)', () => {
 
   let eventId: string;
   let ticketTypeId: string;
+  let search: jest.SpyInstance;
+  afterAll(() => search?.mockRestore());
 
   it('creates, edits, lists and publishes an event', async () => {
     await http.post('/api/events').send({ name: 'x' }).expect(401);
     await http.post('/api/events').set(as('host')).send({}).expect(400, { error: 'Event name is required.' });
     await http.post('/api/events').set(as('host')).send({ name: 'x', max_capacity: 'many' }).expect(400);
+    await http.post('/api/events').set(as('host')).send({ name: 'x', country: 'Narnia' }).expect(400, { error: 'Invalid country.' });
+    // The country is saved, sent back, and part of the map search (also when only another field of the address changes)
+    search = jest.spyOn(global, 'fetch').mockImplementation(async (url) => new Response(JSON.stringify(/United\+Kingdom|United%20Kingdom/.test(String(url)) ? [{ lat: '52.48', lon: '-1.9' }] : [])));
+    const uk = await http.post('/api/events').set(as('host')).send({ name: 'UK night', city: 'Birmingham', zip: 'B1 1AA', country: 'gb' }).expect(200);
+    const ukId = (uk.body.event ?? uk.body).id;
+    const queries = () => search.mock.calls.map((c) => new URL(String(c[0])).searchParams.get('q'));
+    expect(queries()).toEqual(['Birmingham, B1 1AA, United Kingdom']);
+    expect((await http.get(`/api/events/${ukId}`).set(as('host')).expect(200)).body).toMatchObject({ country: 'GB', lat: 52.48 });
+    await http.patch(`/api/events/${ukId}`).set(as('host')).send({ city: 'London', zip: null }).expect(200);
+    expect(queries()[1]).toBe('London, United Kingdom');
+    await prisma.events.delete({ where: { id: ukId } });
 
     const start = new Date(Date.now() + 7 * 864e5).toISOString();
     const created = await http

@@ -1,4 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
+import { toCountryCode } from '../../common/country';
 import { lookup as dnsLookup } from 'dns';
 import * as http from 'http';
 import * as https from 'https';
@@ -24,6 +25,8 @@ export interface EventPreview {
   city?: string;
   state?: string;
   zip?: string;
+  /** Two-letter code. */
+  country?: string;
   online_url?: string;
   organizer_name?: string;
   image_url?: string;
@@ -302,6 +305,8 @@ export function parseEventPage(html: string, base: URL): EventPreview {
         out.city = text(addr.addressLocality, 100);
         out.state = text(addr.addressRegion, 50);
         out.zip = text(addr.postalCode, 20);
+        const country = first(addr.addressCountry);
+        out.country = toCountryCode(isObj(country) ? country.name : country);
       }
     }
     if (virtual) out.online_url = httpUrl(virtual, base);

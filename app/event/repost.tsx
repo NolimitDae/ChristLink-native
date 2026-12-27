@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Image, KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AddressFields } from '../../components/address/AddressFields';
 import { makeStyles, useTheme } from '../../contexts/ThemeContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { useToast } from '../../contexts/ToastContext';
@@ -326,11 +327,7 @@ export default function RepostScreen() {
             {inPerson ? (
               <>
                 <Field label="Venue" placeholder="Building or place name" value={draft.venue_name} onChangeText={venue_name => set({ venue_name })} maxLength={200} />
-                <Field label="Street address" value={draft.address} onChangeText={address => set({ address })} maxLength={300} />
-                <View style={{ flexDirection: 'row', gap: t.space.sm }}>
-                  <Field label="City" value={draft.city} onChangeText={city => set({ city })} maxLength={100} error={err('city')} containerStyle={{ flex: 2 }} />
-                  <Field label="State" value={draft.state} onChangeText={state => set({ state })} maxLength={50} autoCapitalize="characters" containerStyle={{ flex: 1 }} />
-                </View>
+                <AddressFields value={draft} onChange={set} errors={{ city: err('city') ?? undefined }} />
               </>
             ) : null}
             {online ? (
