@@ -1310,11 +1310,13 @@ No app or backend code changed. Marketing work only.
   TikTok versions (1080x1920, text kept clear of TikTok's buttons) and TikTok captions are in its "TikTok (9x16)"
   subfolder. Shoutrrr can't post to TikTok; use TikTok Studio's scheduler or Buffer.
 - Intro carousels: 5 carousels introducing the app (34 slides, Instagram 4:5 and TikTok 9:16), in Drive folder
-  "Christ Link ads" > "Intro carousels" with an "Intro carousel captions" doc. Formats: meet the app (real screens in
+  "Christ Link daily carousels" > "Intro carousels" with an "Intro carousel captions" doc. Formats: meet the app (real screens in
   phone frames with floating glass cards), good-news lock-screen notifications on a phone photo (texts match what the
   backend sends), church group chat vs one link, POV new city, 2027 faith goals. Screens come from the web preview
   (christlink.expo.app, sample data, real Atlanta venue names), photos from Unsplash, 3D emoji from Microsoft Fluent
   Emoji (MIT). Calls to action use christlinksocial.com because the app isn't in the stores yet.
+- Removed the slide counter ("1/8") from every intro and daily carousel slide at the user's request, and replaced
+  the Drive files (old versions are in Drive's trash).
 - Not done: nothing was posted. Instagram can't be posted to from a cloud session, and the user's computer
   (Davids-Legion) doesn't offer folders to cloud sessions. Post by hand or schedule in Meta Business Suite.
 - Test: event short links in the captions (christlinksocial.com/e/...) open the right event on a phone.
